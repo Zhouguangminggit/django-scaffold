@@ -141,7 +141,7 @@ def test_demo_credentials_require_opt_in_and_valid_admin(client, settings):
 
     settings.SHOW_DEMO_ADMIN = True
     response = client.get(url)
-    assert b'data-copy-demo="demo-admin-username"' in response.content
+    assert "管理员账号".encode() in response.content
     assert PASSWORD.encode() in response.content
     assert "no-store" in response.headers["Cache-Control"]
 
