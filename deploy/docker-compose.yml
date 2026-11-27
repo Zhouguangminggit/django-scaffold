@@ -23,7 +23,6 @@ services:
       PIXABAY_API_KEY: ${PIXABAY_API_KEY:-}
       # 导航栏 logo 公网 URL：由 CI 写入 deploy/.env，留空时前台显示文字徽标
       SITE_LOGO: ${SITE_LOGO:-}
-      SHOW_DEMO_ADMIN: ${SHOW_DEMO_ADMIN:-false}
     # Gunicorn 在迁移和 collectstatic 完成后才开始响应，Worker 和 Beat 以此为启动条件。
     healthcheck:
       test:

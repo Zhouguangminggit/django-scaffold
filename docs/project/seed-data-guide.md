@@ -109,13 +109,14 @@ compose exec -T web python manage.py seedkit_run --sync
 
 ## 中台演示管理员
 
-在中台为独立演示实例配置产品运行环境变量 `DEFAULT_ADMIN_USERNAME`、
-`DEFAULT_ADMIN_PASSWORD` 和 `SHOW_DEMO_ADMIN=true`。中台通过托管运行环境文件注入容器。
+演示模式默认启用。中台可通过产品运行环境变量设置 `SHOW_DEMO_ADMIN`，
+托管运行环境文件会将该值注入容器。演示管理员账号和密码可通过
+`DEFAULT_ADMIN_USERNAME` 和 `DEFAULT_ADMIN_PASSWORD` 配置。
 产品容器重建后，Web 启动入口会在迁移完成后自动初始化演示管理员，再启动 Web 服务。
 本地开发可手动执行 `make init-data`。
-设置 `SHOW_DEMO_ADMIN=true` 后，前台登录页会向访客展示有效的演示管理员凭据，
+演示模式启用时，前台登录页会向访客展示有效的演示管理员凭据，
 并提供账号与密码的复制按钮。已有管理员保留原密码，页面会在配置与实际密码一致时展示。
-常规部署保持 `SHOW_DEMO_ADMIN=false`，演示部署使用独立实例和演示数据。
+常规部署请在运行环境中显式设置 `SHOW_DEMO_ADMIN=false`，演示部署使用独立实例和演示数据。
 
 业务用户种子使用各自的用户名，并在版本 2 中使用 `match_by: username`。
 管理员用户名由初始化命令管理。种子声明与该用户名重合时复用已有管理员，
