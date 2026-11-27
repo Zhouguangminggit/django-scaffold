@@ -127,3 +127,24 @@ def test_password_change(client, user):
     assert resp.status_code == 302
     user.refresh_from_db()
     assert user.check_password(new_password)
+
+
+@pytest.mark.django_db
+def test_demo_credentials_require_opt_in_and_valid_admin(client, settings):
+    settings.DEFAULT_ADMIN_USERNAME = "demo-admin"
+    settings.DEFAULT_ADMIN_PASSWORD = PASSWORD
+    admin = User.objects.create_superuser(username="demo-admin", password=PASSWORD)
+    url = "/accounts/login/"
+
+    settings.SHOW_DEMO_ADMIN = False
+    assert PASSWORD.encode() not in client.get(url).content
+
+    settings.SHOW_DEMO_ADMIN = True
+    response = client.get(url)
+    assert b'data-copy-demo="demo-admin-username"' in response.content
+    assert PASSWORD.encode() in response.content
+    assert "no-store" in response.headers["Cache-Control"]
+
+    admin.set_password("ChangedPassword")
+    admin.save(update_fields=["password"])
+    assert PASSWORD.encode() not in client.get(url).content

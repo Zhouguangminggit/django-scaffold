@@ -24,14 +24,16 @@ import django  # noqa: E402
 
 django.setup()
 
+from django.conf import settings  # noqa: E402
 from django.contrib.auth import get_user_model  # noqa: E402
+from loguru import logger  # noqa: E402
 
 
 def ensure_superuser(username: str, password: str, email: str) -> None:
     """幂等创建超级用户。"""
     user_model = get_user_model()
     if user_model.objects.filter(username=username).exists():
-        print(f"用户 {username} 已存在，跳过创建。")
+        logger.info("用户 {} 已存在，跳过创建。", username)
         return
 
     user_model.objects.create_superuser(
@@ -39,16 +41,20 @@ def ensure_superuser(username: str, password: str, email: str) -> None:
         password=password,
         email=email,
     )
-    print(f"超级用户已创建：{username} / {password}")
-    print("可前往 /admin/ 登录后台。")
+    logger.info("超级用户 {} 已创建，可前往 /admin/ 登录后台。", username)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="初始化项目基础数据（超级用户）")
-    parser.add_argument("--username", default="admin", help="管理员用户名（默认 admin）")
-    parser.add_argument("--password", default="admin123456", help="管理员密码（默认 admin123456）")
+    parser.add_argument("--username", default=settings.DEFAULT_ADMIN_USERNAME, help="管理员用户名")
+    parser.add_argument("--password", default=settings.DEFAULT_ADMIN_PASSWORD, help="管理员密码")
     parser.add_argument("--email", default="admin@example.com", help="管理员邮箱")
+    parser.add_argument("--demo-only", action="store_true", help="仅在启用演示模式时初始化")
     args = parser.parse_args()
+    if args.demo_only and not settings.SHOW_DEMO_ADMIN:
+        return
+    if not args.username.strip() or not args.password.strip():
+        parser.error("管理员用户名和密码不能为空")
 
     ensure_superuser(args.username, args.password, args.email)
 

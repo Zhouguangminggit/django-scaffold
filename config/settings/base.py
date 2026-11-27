@@ -34,6 +34,10 @@ SECRET_KEY = os.environ.get("SECRET_KEY", "insecure-development-key-change-me")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 
+SHOW_DEMO_ADMIN = env.bool("SHOW_DEMO_ADMIN", default=False)
+DEFAULT_ADMIN_USERNAME = env("DEFAULT_ADMIN_USERNAME", default="admin")
+DEFAULT_ADMIN_PASSWORD = env("DEFAULT_ADMIN_PASSWORD", default="admin123456")
+
 # ----------------------------- 应用注册 -----------------------------
 DJANGO_APPS = [
     "django.contrib.admin",

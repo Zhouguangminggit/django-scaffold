@@ -1,5 +1,7 @@
 {% extends "layouts/frontend.html" %}
 
+{% load static %}
+
 {% block title %}登录 · {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
@@ -7,6 +9,31 @@
         <div class="card bordered bg-base-100 shadow">
             <div class="card-body">
                 <h1 class="card-title justify-center text-2xl">登录</h1>
+
+                {% if demo_admin %}
+                    <section class="rounded-box border border-info bg-info/10 p-4"
+                             aria-labelledby="demo-admin-title">
+                        <h2 id="demo-admin-title" class="mb-2 font-bold">管理员账号</h2>
+                        <div class="mb-2 flex items-end gap-2">
+                            <label class="min-w-0 flex-1 text-sm">
+                                账号
+                                <input id="demo-admin-username" class="input input-sm w-full"
+                                       type="text" readonly value="{{ demo_admin.username }}">
+                            </label>
+                            <button type="button" class="btn btn-sm" data-copy-demo="demo-admin-username">复制账号</button>
+                        </div>
+                        <div class="flex items-end gap-2">
+                            <label class="min-w-0 flex-1 text-sm">
+                                密码
+                                <input id="demo-admin-password" class="input input-sm w-full"
+                                       type="text" readonly value="{{ demo_admin.password }}">
+                            </label>
+                            <button type="button" class="btn btn-sm" data-copy-demo="demo-admin-password">复制密码</button>
+                        </div>
+                        <p id="demo-copy-status" class="mt-2 text-sm empty:hidden" role="status"></p>
+                    </section>
+                    <script src="{% static 'js/demo-admin-copy.js' %}" defer></script>
+                {% endif %}
 
                 {% if form.non_field_errors %}
                     <div class="alert alert-error text-sm">

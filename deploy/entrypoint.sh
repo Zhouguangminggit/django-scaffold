@@ -31,6 +31,9 @@ fi
 echo "==> 应用数据库迁移..."
 python manage.py migrate --noinput
 
+# 演示实例使用中台注入的运行配置，已有账号由初始化脚本保留。
+python scripts/init_data.py --demo-only
+
 echo "==> 收集静态文件..."
 # css/base.css 是 Tailwind 源码（含 @import/@plugin），不入 collectstatic；
 # 模板引用的是编译产物 css/dist/base.css。

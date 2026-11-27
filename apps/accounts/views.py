@@ -8,15 +8,18 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.cache import never_cache
 
 from apps.audit.decorators import log_operation
 from apps.audit.models import OperationAction
 from utils.decorators import anonymous_required
 
 from .forms import LoginForm, PasswordUpdateForm, ProfileForm, RegisterForm
+from .selectors import get_demo_admin_credentials
 from .services import change_password, register_user, update_profile
 
 
+@never_cache
 @anonymous_required
 @log_operation(OperationAction.LOGIN, module="accounts")
 def login_view(request: HttpRequest) -> HttpResponse:
@@ -28,7 +31,11 @@ def login_view(request: HttpRequest) -> HttpResponse:
         messages.success(request, f"欢迎回来，{user.display_name}")
         next_url = request.POST.get("next") or request.GET.get("next") or "/"
         return redirect(next_url)
-    return render(request, "accounts/login.html", {"form": form})
+    return render(
+        request,
+        "accounts/login.html",
+        {"form": form, "demo_admin": get_demo_admin_credentials()},
+    )
 
 
 @anonymous_required

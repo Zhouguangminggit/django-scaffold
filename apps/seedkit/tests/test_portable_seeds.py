@@ -233,3 +233,29 @@ def test_existing_fk_conflict_keeps_record_and_rolls_back_other_modules(
     assert not SeedCategory.objects.filter(name="电子器材").exists()
     existing.refresh_from_db()
     assert existing.category == existing_category
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("version", [1, 2])
+def test_seed_preserves_default_admin_and_creates_business_user(version, settings, yaml_config):
+    settings.DEFAULT_ADMIN_USERNAME = "demo-admin"
+    user_model = get_user_model()
+    admin = user_model.objects.create_superuser(username="demo-admin", password="OriginalPassword")
+    seed = {
+        "model": user_model._meta.label,
+        "rows": [
+            {"username": admin.username, "password": make_password("SeedPassword")},
+            {"username": "business-user", "password": make_password("BusinessPassword")},
+        ],
+    }
+    if version == 2:
+        seed["match_by"] = "username"
+    yaml_config({"version": version, "modules": {"users": {"models": [seed]}}})
+
+    for _ in range(2):
+        options = ["--refresh"] if version == 1 else []
+        call_command("seedkit_run", "--sync", *options, stdout=StringIO())
+        admin.refresh_from_db()
+        assert admin.is_superuser and admin.is_staff
+        assert admin.check_password("OriginalPassword")
+        assert user_model.objects.get(username="business-user").check_password("BusinessPassword")

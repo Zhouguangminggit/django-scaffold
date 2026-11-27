@@ -106,3 +106,17 @@ compose exec -T web python manage.py seedkit_run --sync
 ## SimpleUI 模块统计
 
 设置 `ADMIN_UI=simpleui` 后，`/admin/` 的 Home 标签打开「模块数据概览」。图表按后台应用分组汇总可见记录，明细显示各模型的记录数。新模型注册到 Django Admin 后会自动纳入统计。页面复用对应 `ModelAdmin` 的查看权限和 `get_queryset(request)`，新增行级权限时应在后台查询集里统一实现。运行 `make css` 会同时生成本地 ECharts 资源，生产镜像构建时会生成并由 Django 收集。
+
+## 中台演示管理员
+
+在中台为独立演示实例配置产品运行环境变量 `DEFAULT_ADMIN_USERNAME`、
+`DEFAULT_ADMIN_PASSWORD` 和 `SHOW_DEMO_ADMIN=true`。中台通过托管运行环境文件注入容器。
+产品容器重建后，Web 启动入口会在迁移完成后自动初始化演示管理员，再启动 Web 服务。
+本地开发可手动执行 `make init-data`。
+设置 `SHOW_DEMO_ADMIN=true` 后，前台登录页会向访客展示有效的演示管理员凭据，
+并提供账号与密码的复制按钮。已有管理员保留原密码，页面会在配置与实际密码一致时展示。
+常规部署保持 `SHOW_DEMO_ADMIN=false`，演示部署使用独立实例和演示数据。
+
+业务用户种子使用各自的用户名，并在版本 2 中使用 `match_by: username`。
+管理员用户名由初始化命令管理。种子声明与该用户名重合时复用已有管理员，
+保留其字段和文件。版本 1 的刷新也保留管理员记录。

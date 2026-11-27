@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.core.files.storage import Storage
@@ -339,6 +341,24 @@ def _seed_model(
                 if identity
                 else None
             )
+            if model is get_user_model():
+                username = str(create_kwargs.get("username", ""))
+                reserved = instance and instance.username == settings.DEFAULT_ADMIN_USERNAME
+                if username.casefold() == settings.DEFAULT_ADMIN_USERNAME.casefold():
+                    admin = model._base_manager.filter(
+                        username=settings.DEFAULT_ADMIN_USERNAME
+                    ).first()
+                    if admin is None:
+                        raise SeedConfigError("默认管理员用户名已保留，请先执行管理员初始化")
+                    key = row_key(model_seed, row)
+                    if key is not None:
+                        registry.objects[(model._meta.label_lower, key)] = admin
+                    if not model_seed.match_by:
+                        registry.objects[(model._meta.label_lower, str(admin.pk))] = admin
+                    skipped += 1
+                    continue
+                if reserved:
+                    raise SeedConfigError("业务用户的匹配键与默认管理员冲突")
             existing = instance is not None
             if existing:
                 _check_existing_relations(instance, create_kwargs, m2m_map)
@@ -357,7 +377,7 @@ def _seed_model(
             )
             stats.images += len(fields)
             if not existing:
-                instance.save(force_insert=bool(identity))
+                instance.save(force_insert=bool(identity) or model is get_user_model())
                 for field_name, objs in m2m_map.items():
                     getattr(instance, field_name).set(objs)
                 created += 1
@@ -398,7 +418,10 @@ def seed_module(
         if refresh:
             # 逆序删除（先子表后父表），规避外键约束
             for model_seed in reversed(module.models):
-                deleted, _ = model_seed.model.objects.all().delete()
+                queryset = model_seed.model.objects.all()
+                if model_seed.model is get_user_model():
+                    queryset = queryset.exclude(username=settings.DEFAULT_ADMIN_USERNAME)
+                deleted, _ = queryset.delete()
                 log.info(f"[{module.name}] refresh 清空 {model_seed.label}（{deleted} 条）")
         for model_seed in module.models:
             if not refresh and not model_seed.match_by and model_seed.model.objects.exists():

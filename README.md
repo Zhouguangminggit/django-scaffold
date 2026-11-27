@@ -54,7 +54,7 @@ make init-data  # 写入基础数据，含管理员账号（只需一次）
 make run        # 构建前端资源并启动服务
 ```
 
-浏览器访问 <http://127.0.0.1:8000> 即可看到系统；后台管理入口为 <http://127.0.0.1:8000/admin>（默认账号 `admin` / `admin123456`，以 `make init-data` 的输出为准）。
+浏览器访问 <http://127.0.0.1:8000> 即可看到系统；后台管理入口为 <http://127.0.0.1:8000/admin>（默认账号 `admin` / `admin123456`，可通过 `DEFAULT_ADMIN_USERNAME` 和 `DEFAULT_ADMIN_PASSWORD` 配置）。
 
 > 以后每天开发只需执行 `make run` 一条命令。
 > 全部可用命令可在终端执行 `make help` 查看。
