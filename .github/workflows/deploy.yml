@@ -27,6 +27,7 @@ on:
       DEPLOY_BRANCH:   { description: "部署分支，默认触发 ref", required: false }
       PIXABAY_API_KEY: { description: "Pixabay API 密钥（敏感，seedkit 图片下载）", required: false }
       SITE_LOGO:       { description: "导航栏logo公网URL（中台自动注入）", required: false }
+      SHOW_DEMO_ADMIN: { description: "显示演示管理员凭据（true / false，默认 false）", required: false, type: string }
       SECRET_KEY: { description: "生产 Django 密钥（敏感）", required: false }
       REDIS_URL: { description: "生产 Redis 连接串（敏感）", required: false }
       DATABASE_URL: { description: "生产 MySQL 连接串（敏感，优先于 MYSQL_*）", required: false }
@@ -126,6 +127,7 @@ jobs:
           ACR_PASSWORD: ${{ inputs.ACR_PASSWORD || secrets.ACR_PASSWORD }}
           PIXABAY_API_KEY: ${{ inputs.PIXABAY_API_KEY || secrets.PIXABAY_API_KEY }}
           SITE_LOGO: ${{ inputs.SITE_LOGO || secrets.SITE_LOGO }}
+          SHOW_DEMO_ADMIN: ${{ inputs.SHOW_DEMO_ADMIN || secrets.SHOW_DEMO_ADMIN || 'false' }}
           SECRET_KEY: ${{ inputs.SECRET_KEY || secrets.SECRET_KEY }}
           REDIS_URL: ${{ inputs.REDIS_URL || secrets.REDIS_URL }}
           DATABASE_URL: ${{ inputs.DATABASE_URL || secrets.DATABASE_URL }}
@@ -182,7 +184,9 @@ jobs:
               if mode not in ("", "web", "worker", "scheduled"):
                   raise SystemExit("APP_DEPLOY_MODE 必须为 web、worker 或 scheduled")
               stream.write(f"APP_DEPLOY_MODE={mode}\n")
-              for key in ("APP_IMAGE", "ALLOWED_HOSTS", "PIXABAY_API_KEY", "SITE_LOGO"):
+              if os.environ["SHOW_DEMO_ADMIN"] not in ("true", "false"):
+                  raise SystemExit("SHOW_DEMO_ADMIN 必须为 true 或 false")
+              for key in ("APP_IMAGE", "ALLOWED_HOSTS", "PIXABAY_API_KEY", "SITE_LOGO", "SHOW_DEMO_ADMIN"):
                   value = os.environ[key]
                   if "\n" in value or "\r" in value:
                       raise SystemExit(f"{key} 必须为单行值")
