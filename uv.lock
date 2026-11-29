@@ -469,7 +469,7 @@ dependencies = [
     { name = "django-celery-beat" },
     { name = "django-celery-results" },
     { name = "django-environ" },
-    { name = "django-simpleui" },
+    { name = "django-simpleui", marker = "sys_platform != 'win32'" },
     { name = "django-unfold" },
     { name = "gunicorn" },
     { name = "loguru" },
@@ -479,6 +479,11 @@ dependencies = [
     { name = "redis" },
     { name = "requests" },
     { name = "whitenoise" },
+]
+
+[package.optional-dependencies]
+simpleui = [
+    { name = "django-simpleui", marker = "sys_platform == 'win32'" },
 ]
 
 [package.dev-dependencies]
@@ -496,7 +501,8 @@ requires-dist = [
     { name = "django-celery-beat", specifier = ">=2.7,<3.0" },
     { name = "django-celery-results", specifier = ">=2.6,<3.0" },
     { name = "django-environ", specifier = ">=0.11,<1.0" },
-    { name = "django-simpleui", specifier = ">=2026.1.13" },
+    { name = "django-simpleui", marker = "sys_platform != 'win32'", specifier = ">=2026.1.13" },
+    { name = "django-simpleui", marker = "sys_platform == 'win32' and extra == 'simpleui'", specifier = ">=2026.1.13" },
     { name = "django-unfold", specifier = ">=0.110.0" },
     { name = "gunicorn", specifier = ">=21.2" },
     { name = "loguru", specifier = ">=0.7,<1.0" },
@@ -507,6 +513,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.31" },
     { name = "whitenoise", specifier = ">=6.7,<7.0" },
 ]
+provides-extras = ["simpleui"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -10,7 +10,12 @@ from pathlib import Path
 
 import environ
 
-from utils.admin_theme import build_theme_settings, build_third_party_apps, validate_admin_ui
+from utils.admin_theme import (
+    build_theme_settings,
+    build_third_party_apps,
+    check_admin_theme_dependency,
+    validate_admin_ui,
+)
 from utils.log import build_logging_config
 
 # 项目根目录：config/settings/base.py -> 上溯三级
@@ -68,6 +73,7 @@ LOCAL_APPS = [
 ]
 
 ADMIN_UI = validate_admin_ui(env("ADMIN_UI", default="unfold"))
+check_admin_theme_dependency(ADMIN_UI)
 ADMIN_THEME_APPS = build_third_party_apps(ADMIN_UI)
 
 INSTALLED_APPS = (

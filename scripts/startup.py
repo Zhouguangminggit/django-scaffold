@@ -4,7 +4,7 @@
 
 自动完成：
   1. 检查 Python / uv / Node.js 环境
-  2. 安装 Python 依赖（uv sync）
+  2. 安装 Python 依赖（uv sync --locked）
   3. 安装前端依赖并构建 CSS（可选，需 Node.js）
   4. 执行数据库迁移（makemigrations + migrate）
   5. 初始化基础数据（超级用户 admin / admin123456）
@@ -21,7 +21,6 @@
 from __future__ import annotations
 
 import argparse
-import ctypes
 import os
 import platform
 import shutil
@@ -42,6 +41,7 @@ def parse_args() -> argparse.Namespace:
     """解析命令行参数"""
     parser = argparse.ArgumentParser(description="一键启动项目（跨平台）")
     parser.add_argument("--skip-css", action="store_true", help="跳过前端 CSS 构建（无需 Node.js）")
+    parser.add_argument("--simpleui", action="store_true", help="安装 SimpleUI 可选依赖")
     parser.add_argument("--no-admin", action="store_true", help="跳过超级用户创建")
     parser.add_argument("--port", type=int, default=8000, help="开发服务器端口（默认 8000）")
     parser.add_argument("--host", default="127.0.0.1", help="开发服务器地址（默认 127.0.0.1）")
@@ -153,56 +153,6 @@ def _ensure_npm_available() -> bool:
     return False
 
 
-def _check_windows_long_paths() -> bool:
-    """检查 Windows 是否已启用长路径支持（>260 字符）"""
-    try:
-        import winreg
-
-        key = winreg.OpenKey(
-            winreg.HKEY_LOCAL_MACHINE,
-            r"SYSTEM\CurrentControlSet\Control\FileSystem",
-        )
-        value, _ = winreg.QueryValueEx(key, "LongPathsEnabled")
-        winreg.CloseKey(key)
-        return bool(value)
-    except Exception:  # noqa: BLE001
-        return False
-
-
-def _ensure_windows_long_paths() -> None:
-    """确保 Windows 启用长路径支持，否则 django-simpleui 等包含深层目录的包无法构建。
-
-    自动尝试提权注册表修改；若用户拒绝 UAC 则打印手动操作指引并退出。
-    """
-    if _check_windows_long_paths():
-        return
-
-    print("\n  ⚠️  Windows 未启用长路径支持（>260 字符）")
-    print("     django-simpleui 等包含深层目录的包需要此设置才能构建")
-    print("     正在尝试自动启用（将弹出 UAC 管理员确认窗口）...\n")
-
-    cmd = 'reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 1 /f'
-    shell32 = ctypes.windll.shell32
-    # SW_HIDE = 0：隐藏提权窗口内容，仅保留 UAC 确认弹窗
-    result = shell32.ShellExecuteW(None, "runas", "cmd.exe", f"/c {cmd}", None, 0)
-
-    # ShellExecuteW 返回值 > 32 表示成功
-    if result > 32 and _check_windows_long_paths():
-        print("  ✅ Windows 长路径支持已启用")
-        return
-
-    # 自动启用失败，打印手动操作指引
-    print("  ❌ 自动启用失败（可能拒绝了 UAC 提权）")
-    print("     请以管理员身份打开 PowerShell，执行以下单行命令：")
-    print()
-    print(
-        '     reg add "HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 1 /f'
-    )
-    print()
-    print("     然后重新运行本脚本。")
-    sys.exit(1)
-
-
 # ── 各步骤实现 ────────────────────────────────────────────────────────────────
 
 
@@ -256,15 +206,14 @@ def check_prerequisites() -> None:
     else:
         print("  ℹ️  未检测到 Node.js，CSS 构建将跳过（不影响后端启动）")
 
-    # Windows 长路径检查（django-simpleui 构建需要）
-    if IS_WINDOWS:
-        _ensure_windows_long_paths()
 
-
-def install_python_deps() -> None:
-    """安装 Python 依赖"""
+def install_python_deps(simpleui: bool) -> None:
+    """安装 Python 依赖，可按需启用 SimpleUI。"""
     step("安装 Python 依赖")
-    run_cmd(["uv", "sync"])
+    cmd = ["uv", "sync", "--locked"]
+    if simpleui:
+        cmd.extend(["--extra", "simpleui"])
+    run_cmd(cmd)
     print("  ✅ Python 依赖安装完成")
 
 
@@ -284,47 +233,19 @@ def build_css() -> None:
         print("     页面样式可能不完整，但不影响后端功能")
         return
 
-    # 确保产物目录存在
-    dist_dir = PROJECT_ROOT / "static" / "css" / "dist"
-    dist_dir.mkdir(parents=True, exist_ok=True)
-
-    # 安装前端依赖
     run_cmd(["npm", "install"])
     print("  ✅ npm 依赖安装完成")
 
-    # 直接调用 node_modules 中的 tailwindcss CLI，
-    # 绕开 npm scripts 中 mkdir -p / if not exist 的跨平台 shell 兼容问题
-    input_css = PROJECT_ROOT / "static" / "css" / "base.css"
-    output_css = dist_dir / "base.css"
-    tw_cli = (
-        PROJECT_ROOT
-        / "node_modules"
-        / ".bin"
-        / ("tailwindcss.cmd" if IS_WINDOWS else "tailwindcss")
-    )
-
-    if tw_cli.exists():
-        run_cmd(
-            [
-                str(tw_cli),
-                "-i",
-                str(input_css),
-                "-o",
-                str(output_css),
-                "--minify",
-            ]
-        )
-    else:
-        # 回退到 npm scripts
-        build_cmd = "build:win" if IS_WINDOWS else "build"
-        run_cmd(["npm", "run", build_cmd])
+    build_cmd = "build:win" if IS_WINDOWS else "build"
+    run_cmd(["npm", "run", build_cmd])
+    output_css = PROJECT_ROOT / "static" / "css" / "dist" / "base.css"
 
     # 验证产物
     if output_css.exists() and output_css.stat().st_size > 0:
         print(f"  ✅ CSS 构建完成 → {output_css.relative_to(PROJECT_ROOT)}")
     else:
         print("  ⚠️  CSS 产物未生成，页面样式将缺失")
-        print("     可手动执行：npm install && npm run build")
+        print(f"     可手动执行：npm run {build_cmd}")
 
 
 def run_migrations() -> None:
@@ -397,7 +318,7 @@ def main() -> None:
 
     try:
         check_prerequisites()
-        install_python_deps()
+        install_python_deps(args.simpleui)
 
         if not args.skip_css:
             build_css()

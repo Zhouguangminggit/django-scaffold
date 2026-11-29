@@ -98,8 +98,6 @@
 make env && make install       # 首次准备环境
 make migrate && make init-data # 初始化数据库与基础数据
 
-片）
-
 make run                       # 开发服务
 make css                       # 构建样式；持续开发用 make css-watch
 make makemigrations            # 模型变化后生成迁移
@@ -107,6 +105,8 @@ make worker                    # 按需启动异步任务
 make beat                      # 按需启动定时调度
 make help                      # 查看完整命令
 ```
+
+Windows 原生环境直接使用 `uv sync --locked`、`uv run python manage.py <命令>` 或 `uv run python scripts/<脚本>.py`。具体命令参照 Makefile 对应目标，样式使用 `npm run build:win`。完整启动与验收命令见 [README](README.md)。
 
 ## 新增业务模块完成清单
 
@@ -130,5 +130,7 @@ make check
 make test
 make css        # 涉及模板或样式时
 ```
+
+Windows 对应执行 `uv run ruff format .`、`uv run ruff check . --fix`、`uv run ruff check .`、`uv run python manage.py check` 和 `uv run pytest`。
 
 模型变更还需生成并应用迁移；涉及部署时检查 `deploy/` 与生产环境变量。若某项无法执行，明确说明原因及未覆盖风险。

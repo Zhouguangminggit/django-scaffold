@@ -17,7 +17,8 @@ dependencies = [
     # 统一后端日志出口：拦截标准库 logging 汇入 Loguru（见 utils/log.py）
     "loguru>=0.7,<1.0",
     "django-unfold>=0.110.0",
-    "django-simpleui>=2026.1.13",
+    # Windows 默认使用 Unfold，避免构建 SimpleUI 源码包时触发长路径限制。
+    "django-simpleui>=2026.1.13; sys_platform != 'win32'",
     # 异步任务与定时任务：Celery + Redis（broker），周期任务 Admin 管理、结果落库
     "celery>=5.4,<6.0",
     "redis>=5.0,<6.0",
@@ -27,6 +28,9 @@ dependencies = [
     "requests>=2.31",
     "pyyaml>=6.0",
 ]
+
+[project.optional-dependencies]
+simpleui = ["django-simpleui>=2026.1.13; sys_platform == 'win32'"]
 
 [dependency-groups]
 dev = [

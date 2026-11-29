@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+from importlib.util import find_spec
 from typing import TYPE_CHECKING, Any
 
 from django.core.exceptions import ImproperlyConfigured
@@ -54,6 +55,15 @@ def build_third_party_apps(admin_ui: str) -> list[str]:
     if ui == "unfold":
         return ["unfold"]
     return ["simpleui"]
+
+
+def check_admin_theme_dependency(admin_ui: str) -> None:
+    """为显式选用但尚未安装的主题提供启动指引。"""
+    if admin_ui == "simpleui" and find_spec("simpleui") is None:
+        raise ImproperlyConfigured(
+            "ADMIN_UI=simpleui 需要 django-simpleui。请执行 uv sync --extra simpleui，"
+            "或将 ADMIN_UI 设置为 unfold。"
+        )
 
 
 # ----------------------------- Unfold 配置 -----------------------------

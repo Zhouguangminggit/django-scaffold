@@ -2,4 +2,32 @@
 
 ## 项目定位
 
-django-scaffold 是一个基于 Django 框架的**产品基座脚手架**：
+django-scaffold 是一个基于 Django 框架的**产品基座脚手架**。
+
+## Windows 本地开发
+
+安装 Python 3.12+、uv 和 Node.js 22 后，在项目根目录用 PowerShell 执行以下命令。
+
+```powershell
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
+uv sync --locked
+npm install
+npm run build:win
+uv run python manage.py migrate
+uv run python scripts/init_data.py
+uv run python manage.py runserver
+```
+
+也可执行 `python scripts/startup.py` 一键启动。其余 Make 目标可直接执行 Makefile 中对应的 uv、Python 或 npm 命令。
+
+```powershell
+uv run ruff format .
+uv run ruff check . --fix
+uv run ruff check .
+uv run python manage.py check
+uv run pytest
+```
+
+Windows 默认安装 Unfold。需要 SimpleUI 时，使用 `uv sync --locked --extra simpleui` 后在 `.env` 设置 `ADMIN_UI=simpleui`。一键启动时使用 `python scripts/startup.py --simpleui`。SimpleUI 2026.1.13 需要从源码构建。如果出现长路径错误，可将项目移至较短的目录，例如 `C:\src\app`，并在同一终端设置 `$env:UV_CACHE_DIR = 'C:\uv-cache'`（使用有写权限的目录），再执行安装。
+
+本次调整涉及依赖和启动流程。模型、业务记录和展示资源的种子配置无需调整。

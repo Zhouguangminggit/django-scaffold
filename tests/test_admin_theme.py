@@ -20,6 +20,7 @@ from utils.admin_theme import (
     DEFAULT_ADMIN_UI,
     build_theme_settings,
     build_third_party_apps,
+    check_admin_theme_dependency,
     validate_admin_ui,
 )
 
@@ -52,6 +53,14 @@ def test_build_third_party_apps_unfold():
 def test_build_third_party_apps_simpleui():
     apps = build_third_party_apps("simpleui")
     assert apps == ["simpleui"]
+
+
+def test_optional_simpleui_dependency(monkeypatch):
+    monkeypatch.setattr("utils.admin_theme.find_spec", lambda name: None)
+    check_admin_theme_dependency("unfold")
+
+    with pytest.raises(ImproperlyConfigured, match="uv sync --extra simpleui"):
+        check_admin_theme_dependency("simpleui")
 
 
 def test_unfold_theme_settings_content():

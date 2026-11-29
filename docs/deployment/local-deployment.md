@@ -81,3 +81,5 @@ windows配置nvm参考：https://blog.csdn.net/weixin_43801036/article/details/1
 python ./scripts/startup.py
 ```
 
+Windows 默认使用 Unfold 后台。使用 SimpleUI 的交付项目请执行 `python ./scripts/startup.py --simpleui`，并在 `.env` 中设置 `ADMIN_UI=simpleui`。逐步安装、开发和验收命令见 [Windows 本地开发](../../README.md#windows-本地开发)。
+
