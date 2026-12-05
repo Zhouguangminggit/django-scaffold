@@ -66,7 +66,7 @@ def deploy(tmp_path):
     commands = tmp_path / "bin"
     commands.mkdir()
     docker_log = tmp_path / "docker.log"
-    # Record Compose mutations without connecting to a Docker daemon. Production uses Linux flock.
+    # Record Compose mutations without connecting to a Docker daemon.
     (commands / "docker").write_text(
         """printf '%s\\n' "$*" >> "$DOCKER_LOG"
 case "$*" in
@@ -80,7 +80,6 @@ case "$*" in
 esac
 """
     )
-    (commands / "flock").write_text("exit 0\n")
     for command in commands.iterdir():
         command.write_text("#!/bin/sh\n" + command.read_text())
         command.chmod(0o755)
@@ -105,7 +104,6 @@ esac
                 **os.environ,
                 "PATH": f"{commands}:{os.environ['PATH']}",
                 "DOCKER_LOG": str(docker_log),
-                "SCAFFOLD_HOST_LOCK": str(tmp_path / "host.lock"),
                 "ACTIVE_SEED_JOB": active_job,
             },
             capture_output=True,
@@ -133,6 +131,8 @@ def test_deploy_isolates_directories_and_keeps_project_when_port_changes(deploy,
     result = run(first, 8101)
     assert result.returncode == 0, result.stderr
     first_project = read_setting(first, "APP_COMPOSE_PROJECT")
+    assert not (first / "deploy/.lock").exists()
+    assert f"--filter label=com.docker.compose.project={first_project}" in docker_log.read_text()
 
     result = run(second, 8102)
     assert result.returncode == 0, result.stderr
@@ -259,9 +259,6 @@ esac
 """
     )
     docker.chmod(0o755)
-    flock = tmp_path / "flock"
-    flock.write_text('#!/bin/sh\nexit "${LOCK_EXIT:-0}"\n')
-    flock.chmod(0o755)
     docker_log = tmp_path / "docker.log"
 
     def run(*args, mode="web", **env):
@@ -275,7 +272,6 @@ esac
                 **os.environ,
                 "PATH": f"{tmp_path}:{os.environ['PATH']}",
                 "DOCKER_LOG": str(docker_log),
-                "SCAFFOLD_HOST_LOCK": str(tmp_path / "host.lock"),
                 **env,
             },
             capture_output=True,
@@ -331,15 +327,12 @@ def test_runtime_refuses_active_init_before_changing_services(product_runtime, a
     assert " down" not in calls
 
 
-def test_runtime_uses_host_lock_before_starting_or_creating_jobs(product_runtime):
-    for action in (("start", "180"), ("seed-trigger",)):
-        result, calls = product_runtime(*action, LOCK_EXIT="1")
-        assert result.returncode != 0
-        assert "请稍后重试" in result.stderr
-        assert calls == ""
+def test_runtime_starts_published_release(product_runtime, tmp_path):
     result, calls = product_runtime("start", "180", mode="worker")
     assert result.returncode == 0, result.stderr
+    assert "--filter label=com.docker.compose.project=scaffold-test" in calls
     assert "--env-file .env -f docker-compose.yml up -d --wait --wait-timeout 180" in calls
+    assert not (tmp_path / "deploy/.lock").exists()
 
 
 def render_runtime(path, **values):

@@ -36,10 +36,6 @@ on:
       MYSQL_USER: { description: "产品 MySQL 用户", required: false }
       MYSQL_PASSWORD: { description: "产品 MySQL 密码（敏感）", required: false }
 
-concurrency:
-  group: production-deploy
-  cancel-in-progress: false
-
 jobs:
   build-push:
     name: 构建镜像并推送至 ACR

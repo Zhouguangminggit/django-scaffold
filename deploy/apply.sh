@@ -11,8 +11,6 @@ umask 077
 # 不读取已有 dotenv 内容为 shell 脚本。旧部署需核对容器及媒体卷后再切换。
 repository=$(dotenv_value DEPLOY_REPOSITORY "$stage/compose.env")
 [ -n "$repository" ] || fail "缺少部署仓库标识"
-host_lock 180
-product_lock deploy/.lock
 mode=$(dotenv_value APP_DEPLOY_MODE "$stage/compose.env")
 if [ -f deploy/.env ]; then
     previous_repository=$(dotenv_value DEPLOY_REPOSITORY deploy/.env)
@@ -73,7 +71,7 @@ if not (worker.get("environment", {}).get("REDIS_URL") or "").strip():
 '
 fi
 
-seed_jobs_running
+seed_jobs_running --filter "label=com.docker.compose.project=$project"
 compose "$stage/effective.env" "$stage/docker-compose.yml" pull
 # Disabled profiles do not stop containers from an earlier release. Explicitly
 # remove only these services in the current Compose project, keeping its volumes.

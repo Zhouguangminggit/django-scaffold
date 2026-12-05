@@ -70,23 +70,17 @@ action=$1
 shift
 case "$action" in
     start)
-        host_lock 0
-        product_lock .lock
         load_project
-        seed_jobs_running
+        seed_jobs_running --filter "label=com.docker.compose.project=$project"
         compose up -d --wait --wait-timeout "$1"
         ;;
     stop)
-        host_lock 0
-        product_lock .lock
         load_project
         seed_jobs_running --filter "label=com.docker.compose.project=$project"
         finish_stopped_jobs
         compose --profile worker --profile scheduled --profile seedkit down
         ;;
     seed-trigger)
-        host_lock 0
-        product_lock .lock
         load_project
         if [ "$mode" != web ]; then
             manage seedkit_run --trigger platform

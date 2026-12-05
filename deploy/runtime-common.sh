@@ -15,16 +15,6 @@ reset_compose_environment() {
         WEB_MEMORY_LIMIT WORKER_MEMORY_LIMIT BEAT_MEMORY_LIMIT SEEDKIT_MEMORY_LIMIT
 }
 
-host_lock() {
-    exec 8>>"${SCAFFOLD_HOST_LOCK:-/run/lock/scaffold-deploy.lock}"
-    flock -x -w "$1" 8 || fail "服务器正在启动产品或初始化数据，请稍后重试"
-}
-
-product_lock() {
-    exec 9>>"$1"
-    flock -x 9
-}
-
 seed_jobs_running() {
     jobs=$(docker ps --filter label=org.django-scaffold.seedkit-run "$@" --format '{{.ID}}') ||
         fail "无法查询数据初始化容器"
