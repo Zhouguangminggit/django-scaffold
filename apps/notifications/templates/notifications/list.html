@@ -6,7 +6,7 @@
 {% block content %}
     <div class="space-y-6">
         {# ---------- 头部：标题 + 未读数 + 全部已读 ---------- #}
-        <div class="card bordered bg-base-100 shadow-sm">
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
             <div class="card-body flex-row flex-wrap items-center justify-between gap-4 sm:flex-nowrap">
                 <div>
                     <h2 class="card-title">消息通知</h2>
@@ -28,7 +28,7 @@
         </div>
 
         {# ---------- 状态筛选 ---------- #}
-        <div class="tabs tabs-boxed bg-base-200 w-fit">
+        <div class="tabs {{ FRONTEND_TABS_CLASS }} bg-base-200 w-fit">
             <a href="{% url 'notifications:list' %}"
                class="tab {% if state == 'all' %}tab-active{% endif %}">全部</a>
             <a href="?state=unread"
@@ -36,7 +36,7 @@
         </div>
 
         {# ---------- 消息列表 ---------- #}
-        <div class="card bordered bg-base-100 shadow-sm">
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
             <div class="card-body p-0">
                 <div class="overflow-x-auto">
                     <table class="table">
@@ -55,7 +55,7 @@
                                     <td>
                                         <div class="flex items-center gap-3">
                                             {% if not entry.is_read %}
-                                                <span class="badge badge-error badge-xs text-badge-content" aria-label="未读"></span>
+                                                <span class="badge badge-error badge-xs" aria-label="未读"></span>
                                             {% else %}
                                                 <span class="badge badge-ghost badge-xs" aria-label="已读"></span>
                                             {% endif %}
@@ -73,9 +73,9 @@
                                     </td>
                                     <td>{{ entry.created_at|datetime_fmt }}</td>
                                     <td class="text-right">
-                                        <div class="join">
+                                        <div class="flex items-center justify-end gap-1">
                                             <a href="{% url 'notifications:detail' entry.pk %}" class="btn btn-sm btn-ghost">查看</a>
-                                            <form method="post" action="{% url 'notifications:delete' entry.pk %}" class="join-item">
+                                            <form method="post" action="{% url 'notifications:delete' entry.pk %}">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-ghost text-error"
                                                         data-confirm="确定删除消息「{{ entry.message.title }}」？">删除</button>

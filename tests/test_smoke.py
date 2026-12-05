@@ -77,8 +77,9 @@ def test_home_page(client):
     assert "Django Scaffold" in resp.content.decode()
 
 
+@pytest.mark.django_db
 def test_account_pages_accessible(client):
-    """首批 accounts 模块：登录 / 注册页可匿名访问。"""
+    """首批 accounts 模块：登录 / 注册页可匿名访问（登录页查询演示管理员需数据库）。"""
     assert client.get("/accounts/login/").status_code == 200
     assert client.get("/accounts/register/").status_code == 200
 

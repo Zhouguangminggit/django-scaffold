@@ -9,7 +9,7 @@ django-scaffold/
 ├── Makefile                              # 一键命令入口（make help 查看全部）
 ├── pyproject.toml                         # 项目依赖与工具配置
 ├── uv.lock                                # 依赖锁定文件
-├── package.json                          # 前端构建链（Tailwind v4 + DaisyUI）
+├── package.json                          # 前端构建链（Tailwind v4 + 双 UI 内核 daisyUI/FlyonUI）
 ├── .nvmrc                                # Node 版本约定（>= 20）
 ├── .python-version                       # Python 版本
 ├── .env.example                          # 环境变量示例，不包含真实密钥
@@ -127,6 +127,8 @@ django-scaffold/
 │   ├── image_helpers.py                  # 图片处理工具
 │   ├── pixabay.py                        # Pixabay 图片检索下载客户端（seedkit 数据初始化用）
 │   ├── security.py                       # 安全相关辅助方法
+│   ├── admin_theme.py                    # 后台 UI 主题（unfold/simpleui）装配
+│   ├── frontend_theme.py                 # 前台 UI 内核（daisyui/flyonui）与主题预设装配
 │   │
 │   └── templatetags/                     # Django 自定义模板标签
 │       ├── __init__.py
@@ -145,6 +147,11 @@ django-scaffold/
 │   │   ├── messages.html                 # 消息提示
 │   │   └── confirm_modal.html            # 通用确认弹窗
 │   │
+│   ├── ui/                               # 前台 UI 内核覆盖层（TEMPLATES DIRS 前置，同名优先）
+│   │   ├── daisyui/                      # daisyUI 覆盖版（预留，默认层即 daisyUI 形态）
+│   │   └── flyonui/
+│   │       └── includes/                 # FlyonUI 差异组件（navbar JS 下拉 / 无 join 分页）
+│   │
 │   ├── registration/                     # Django 认证相关模板
 │   │   └── password_reset_form.html      # 密码重置表单
 │   │
@@ -155,13 +162,15 @@ django-scaffold/
 │
 ├── static/                               # 项目静态资源
 │   ├── css/
-│   │   ├── base.css                      # Tailwind v4 入口（@plugin "daisyui"），构建后引用 dist 产物
-│   │   ├── frontend.css                  # 前台样式
-│   │   └── dist/                         # Tailwind 构建产物（git 忽略）
+│   │   ├── _shared.css                   # 两内核共享兜底样式（裸控件 / .form-error，语义色）
+│   │   ├── base.css                      # daisyUI 入口（@plugin "daisyui" + warm 自定义主题）
+│   │   ├── flyonui.css                   # FlyonUI 入口（@plugin "flyonui" + daisyUI 同构兼容层）
+│   │   └── dist/                         # Tailwind 构建产物：base.css / flyonui.css（git 忽略）
 │   │
 │   ├── js/
 │   │   ├── base.js                       # 全局 JavaScript
-│   │   └── common.js                     # 通用交互逻辑
+│   │   ├── common.js                     # 通用交互逻辑
+│   │   └── dist/                         # 构建复制产物：echarts.min.js / flyonui.js（git 忽略）
 │   │
 │   ├── images/                           # 项目静态图片
 │   └── vendor/                           # 本地第三方静态资源（alpine.min.js / htmx.min.js）
@@ -193,7 +202,8 @@ django-scaffold/
 │   │   ├── technology-stack.md            # 技术栈说明
 │   │   ├── system-architecture.md         # 系统架构说明
 │   │   ├── seed-data-guide.md             # 种子数据填充指南（seedkit 统一 YAML）
-│   │   └── seedkit-platform-integration.md # seedkit 中台接入说明（SSH 触发/轮询）
+│   │   ├── seedkit-platform-integration.md # seedkit 中台接入说明（SSH 触发/轮询）
+│   │   └── frontend-ui-theme.md           # 前台双 UI 内核与主题切换（FRONTEND_UI/FRONTEND_THEME）
 │   │
 │   │
 │   ├── deployment/                       # 部署文档

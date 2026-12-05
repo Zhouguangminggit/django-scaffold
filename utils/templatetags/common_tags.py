@@ -73,5 +73,5 @@ def nav_active(context, *patterns: str) -> str:
             continue
         matched = path == "/" if pattern == "/" else path.startswith(pattern)
         if matched:
-            return "font-semibold text-blue-600"
-    return "text-gray-600 hover:text-blue-600"
+            return "font-semibold text-primary"
+    return "text-base-content/70 hover:text-primary"

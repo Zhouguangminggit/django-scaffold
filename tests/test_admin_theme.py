@@ -189,7 +189,19 @@ def test_simpleui_home_counts_only_visible_records(client, monkeypatch):
 
 @pytest.mark.skipif(settings.ADMIN_UI != "simpleui", reason="需要 ADMIN_UI=simpleui")
 def test_simpleui_celery_results_menu_and_dashboard(admin_client):
-    with override("zh-hans"):
+    # celery 分组默认受 ADMIN_MENU_SHOW_CELERY=False 隐藏，此处显式开启后断言菜单内容
+    menu_settings = {
+        "ADMIN_MENU_SHOW_ACCOUNTS": True,
+        "ADMIN_MENU_SHOW_FILES": True,
+        "ADMIN_MENU_SHOW_NOTIFICATIONS": False,
+        "ADMIN_MENU_SHOW_AUDIT": False,
+        "ADMIN_MENU_SHOW_CELERY": True,
+        "ADMIN_MENU_SHOW_SEEDKIT": False,
+    }
+    simpleui_config = build_theme_settings(
+        "simpleui", site_name=settings.SITE_NAME, menu_settings=menu_settings
+    )["SIMPLEUI_CONFIG"]
+    with override("zh-hans"), override_settings(SIMPLEUI_CONFIG=simpleui_config):
         assert admin_client.get(reverse("admin:index")).status_code == 200
         menus = json.loads(admin_client.session["_menus"])
         results = next(menu for menu in menus if menu["name"] == "异步任务结果")

@@ -6,25 +6,21 @@
 {% block content %}
     <div class="space-y-6">
         {# ---------- 上传区 ---------- #}
-        <div class="card bordered bg-base-100 shadow-sm">
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
             <div class="card-body">
                 <h2 class="card-title">上传文件</h2>
                 <form method="post" action="{% url 'files:upload' %}" enctype="multipart/form-data" novalidate>
                     {% csrf_token %}
                     <div class="flex flex-col items-stretch gap-4 sm:flex-row sm:items-end">
-                        <div class="form-control w-full flex-1">
-                            <label class="label" for="{{ form.file.id_for_label }}">
-                                <span class="label-text">{{ form.file.label }}</span>
-                            </label>
+                        <div class="w-full flex-1">
+                            <label class="mb-1 block" for="{{ form.file.id_for_label }}">{{ form.file.label }}</label>
                             {{ form.file }}
                         </div>
-                        <div class="form-control w-full sm:w-48">
-                            <label class="label" for="{{ form.category.id_for_label }}">
-                                <span class="label-text">{{ form.category.label }}</span>
-                            </label>
+                        <div class="w-full sm:w-48">
+                            <label class="mb-1 block" for="{{ form.category.id_for_label }}">{{ form.category.label }}</label>
                             {{ form.category }}
                         </div>
-                        <div class="form-control">
+                        <div>
                             <button type="submit" class="btn btn-primary">上传</button>
                         </div>
                     </div>
@@ -36,7 +32,7 @@
         </div>
 
         {# ---------- 分类筛选 ---------- #}
-        <div class="tabs tabs-boxed bg-base-200">
+        <div class="tabs {{ FRONTEND_TABS_CLASS }} bg-base-200">
             {% for opt in categories %}
                 <a href="{% if opt.value %}?category={{ opt.value }}{% else %}?{% endif %}"
                    class="tab {% if active_category == opt.value %}tab-active{% endif %}">{{ opt.label }}</a>
@@ -44,7 +40,7 @@
         </div>
 
         {# ---------- 文件列表 ---------- #}
-        <div class="card bordered bg-base-100 shadow-sm">
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
             <div class="card-body p-0">
                 <div class="overflow-x-auto">
                     <table class="table">
@@ -77,9 +73,9 @@
                                     {% if user.is_staff %}<td>{{ entry.uploader.display_name }}</td>{% endif %}
                                     <td>{{ entry.uploaded_at|datetime_fmt }}</td>
                                     <td class="text-right">
-                                        <div class="join">
+                                        <div class="flex items-center justify-end gap-1">
                                             <a href="{% url 'files:download' entry.pk %}" class="btn btn-sm btn-ghost">下载</a>
-                                            <form method="post" action="{% url 'files:delete' entry.pk %}" class="join-item">
+                                            <form method="post" action="{% url 'files:delete' entry.pk %}">
                                                 {% csrf_token %}
                                                 <button type="submit" class="btn btn-sm btn-ghost text-error"
                                                         data-confirm="确定删除「{{ entry.original_name }}」？该操作不可恢复。">删除</button>

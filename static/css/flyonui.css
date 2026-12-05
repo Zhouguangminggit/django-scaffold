@@ -1,0 +1,97 @@
+/* FlyonUI 内核 Tailwind CSS v4 入口。
+ * 由 `npm run build` 编译为 static/css/dist/flyonui.css（模板按 FRONTEND_UI 引用）。
+ * 请勿直接引用本文件，修改后需重新构建。
+ *
+ * 双内核约定：本文件只加载 FlyonUI 插件；daisyUI 内核见 base.css。
+ * 两插件语义类名冲突，严禁合并进同一入口。
+ * variants.css 与 dist/index.js 扫描为 FlyonUI JS 交互组件（dropdown/modal 等）
+ * 所需，缺少时 data-* 交互类不会被编译。
+ * 主题注册名必须与 utils/frontend_theme.py 的 FRONTEND_THEME_PRESETS 保持一致。
+ */
+
+@import "tailwindcss" source(none);
+@import "./_shared.css";
+@import "../../node_modules/flyonui/variants.css";
+
+/* 工具类扫描范围（相对本文件）：与 base.css 保持一致 */
+@source "../../templates";
+@source "../../apps";
+@source "../../utils";
+@source "../js";
+@source "../../node_modules/flyonui/dist/index.js";
+
+@plugin "flyonui" {
+    themes: shadcn --default, dark --prefersdark, light, luxury, soft;
+}
+
+/* 主题字体：系统字体回退栈（不依赖外部字体 CDN）。
+ * luxury 用衬线栈营造 premium 质感，soft 优先圆体，shadcn 用中性紧凑栈。 */
+[data-theme="shadcn"] {
+    --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, "PingFang SC",
+        "Microsoft YaHei", sans-serif;
+}
+
+[data-theme="luxury"] {
+    --font-sans: Georgia, "Times New Roman", "Songti SC", "SimSun", serif;
+}
+
+[data-theme="soft"] {
+    --font-sans: ui-rounded, "Hiragino Maru Gothic ProN", "PingFang SC",
+        "Microsoft YaHei", system-ui, sans-serif;
+}
+
+/* ---- daisyUI 同构兼容层 ----
+ * 业务模板保持单源，以下类在 FlyonUI 中不存在或形态不同，
+ * 按 FlyonUI 自身等价实现补齐（btn-text / tr.row-hover / .footer）。 */
+
+/* 等价于 FlyonUI btn-text（透明底、悬停 10% 着色） */
+@utility btn-ghost {
+    --btn-shadow: "";
+    color: var(--btn-color, var(--color-neutral));
+    --btn-bg: "";
+    --btn-border: "";
+    --btn-noise: none;
+    outline-color: var(--btn-color, var(--color-neutral));
+    border-width: 0;
+    @media (hover: hover) {
+        &:hover {
+            --btn-bg: color-mix(in oklab, var(--btn-color, var(--color-neutral)) 10%, #0000);
+        }
+    }
+    &:focus-visible {
+        --btn-bg: color-mix(in oklab, var(--btn-color, var(--color-neutral)) 10%, #0000);
+    }
+}
+
+/* 表格行悬停：等价于 FlyonUI tr.row-hover，&.table 提升优先级压过插件基础规则 */
+@utility hover {
+    &:is(.table tr) {
+        @media (hover: hover) {
+            &:hover {
+                background-color: color-mix(in oklab, var(--color-base-200) 80%, transparent);
+            }
+        }
+    }
+}
+
+/* FlyonUI .footer 默认 ≥48rem 自动横排；补齐 daisyUI 方向类供模板显式控制 */
+@utility footer-vertical {
+    &.footer {
+        grid-auto-flow: row;
+    }
+}
+
+@utility footer-horizontal {
+    &.footer {
+        grid-auto-flow: column;
+    }
+}
+
+/* FlyonUI 2.4.1 编译顺序中 .tabs-bordered>.tab 后置，覆盖了 .tab-active 的边框色；
+ * 提升优先级恢复激活下划线（否则 shadcn 等单色主题下激活态不可见） */
+@layer utilities {
+    .tabs-bordered > .tab.tab-active:not([disabled]) {
+        border-color: var(--color-primary);
+        color: var(--color-primary);
+    }
+}

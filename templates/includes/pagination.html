@@ -2,7 +2,7 @@
 {# 用法：{% include "includes/pagination.html" with page_result=pager %} #}
 {% if page_result and page_result.total_pages > 1 %}
     <nav class="flex flex-wrap items-center justify-between gap-3 py-4 text-sm" aria-label="分页导航">
-        <span class="text-gray-500">
+        <span class="text-base-content/60">
             共 {{ page_result.total }} 条，第 {{ page_result.page }} / {{ page_result.total_pages }} 页
         </span>
 

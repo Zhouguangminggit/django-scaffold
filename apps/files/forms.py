@@ -1,14 +1,12 @@
 """文件管理表单。"""
 
 from django import forms
+from django.conf import settings
 
 from utils.constants import ALLOWED_FILE_EXTENSIONS, MAX_UPLOAD_SIZE
 from utils.validators import validate_file_extension, validate_file_size
 
 from .models import FileCategory
-
-FILE_INPUT_CLASS = "file-input file-input-bordered w-full"
-SELECT_CLASS = "select select-bordered w-full"
 
 
 class FileUploadForm(forms.Form):
@@ -24,8 +22,9 @@ class FileUploadForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["file"].widget.attrs["class"] = FILE_INPUT_CLASS
-        self.fields["category"].widget.attrs["class"] = SELECT_CLASS
+        classes = settings.FRONTEND_FORM_CLASSES
+        self.fields["file"].widget.attrs["class"] = classes["file_input"]
+        self.fields["category"].widget.attrs["class"] = classes["select"]
 
     def clean_file(self):
         uploaded = self.cleaned_data["file"]

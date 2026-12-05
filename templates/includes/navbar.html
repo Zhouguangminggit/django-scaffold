@@ -43,7 +43,7 @@
                             <a href="{% url 'notifications:list' %}">
                                 消息通知
                                 {% if UNREAD_MESSAGE_COUNT %}
-                                    <span class="badge badge-error badge-sm text-badge-content">{{ UNREAD_MESSAGE_COUNT }}</span>
+                                    <span class="badge badge-error badge-sm">{{ UNREAD_MESSAGE_COUNT }}</span>
                                 {% endif %}
                             </a>
                         </li>

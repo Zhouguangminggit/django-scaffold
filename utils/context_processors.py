@@ -35,3 +35,14 @@ def notification_badge(request: HttpRequest) -> dict:
         return {"UNREAD_MESSAGE_COUNT": selectors.unread_count(user)}
     except Exception:  # noqa: BLE001 - 角标不应影响页面渲染
         return {"UNREAD_MESSAGE_COUNT": 0}
+
+
+def frontend_ui(request: HttpRequest) -> dict:
+    """注入前台 UI 内核与主题配置，供 base.html 选择 CSS 产物 / data-theme / 内核 JS。"""
+    return {
+        "FRONTEND_UI": settings.FRONTEND_UI,
+        "FRONTEND_THEME": settings.FRONTEND_THEME,
+        "FRONTEND_CSS": settings.FRONTEND_CSS,
+        "FRONTEND_JS": settings.FRONTEND_JS,
+        "FRONTEND_TABS_CLASS": settings.FRONTEND_TABS_CLASS,
+    }

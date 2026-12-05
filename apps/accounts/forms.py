@@ -1,10 +1,12 @@
 """用户账户表单。
 
-登录 / 注册 / 资料编辑 / 修改密码。统一为输入控件注入 DaisyUI `input` 类，
-错误信息由模板中的 `.form-error` 渲染，故此处不重复处理样式之外的逻辑。
+登录 / 注册 / 资料编辑 / 修改密码。统一为输入控件注入当前 UI 内核的语义类
+（类串来自 settings.FRONTEND_FORM_CLASSES），错误信息由模板中的 `.form-error`
+渲染，故此处不重复处理样式之外的逻辑。
 """
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import (
     AuthenticationForm,
     PasswordChangeForm,
@@ -15,18 +17,24 @@ from utils.validators import validate_phone, validate_username
 
 from .models import User
 
-# DaisyUI 文本输入样式，注入到各控件的 class
-INPUT_CLASS = "input input-bordered w-full"
-
 
 def _apply_input_classes(form: forms.BaseForm) -> None:
-    """为表单所有字段控件统一附加 DaisyUI input 类。"""
+    """为表单所有字段控件统一附加语义控件类（按控件类型取对应类串）。"""
+    classes = settings.FRONTEND_FORM_CLASSES
     for field in form.fields.values():
         widget = field.widget
-        if isinstance(widget, (forms.CheckboxInput, forms.FileInput)):
+        if isinstance(widget, forms.CheckboxInput):
             continue
+        if isinstance(widget, forms.FileInput):
+            key = "file_input"
+        elif isinstance(widget, forms.Textarea):
+            key = "textarea"
+        elif isinstance(widget, forms.Select):
+            key = "select"
+        else:
+            key = "input"
         existing = widget.attrs.get("class", "")
-        widget.attrs["class"] = f"{existing} {INPUT_CLASS}".strip()
+        widget.attrs["class"] = f"{existing} {classes[key]}".strip()
 
 
 class LoginForm(AuthenticationForm):
@@ -77,9 +85,6 @@ class ProfileForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         _apply_input_classes(self)
-        # 头像控件走 DaisyUI file input 样式
-        avatar_widget = self.fields["avatar"].widget
-        avatar_widget.attrs["class"] = "file-input file-input-bordered w-full"
 
     def clean_phone(self) -> str:
         phone = self.cleaned_data.get("phone", "")

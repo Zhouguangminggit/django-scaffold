@@ -1,44 +1,66 @@
-/* Tailwind CSS v4 入口文件。
+/* daisyUI 内核 Tailwind CSS v4 入口。
  * 由 `npm run build` 编译为 static/css/dist/base.css（模板实际引用编译产物）。
  * 请勿直接引用本文件，修改后需重新构建。
  *
- * v4 采用 CSS-first 配置：
- * - 无需 tailwind.config.js，模板内容自动扫描；
- * - DaisyUI 以插件方式加载，提供 btn / card / modal / alert / table 等
- *   语义化组件类与 30+ 内置主题（详见 https://daisyui.com）。
+ * 双内核约定：本文件只加载 daisyUI 插件；FlyonUI 内核见 flyonui.css。
+ * 两插件语义类名冲突，严禁合并进同一入口。
+ * 主题注册名必须与 utils/frontend_theme.py 的 FRONTEND_THEME_PRESETS 保持一致
+ * （tests/test_frontend_theme.py 有产物选择器守护测试）。
  */
 
 @import "tailwindcss" source(none);
+@import "./_shared.css";
 
 /* 工具类扫描范围（相对本文件）：新增模板/输出 HTML 的代码目录时需同步补充 */
 @source "../../templates";
 @source "../../apps";
 @source "../../utils";
 @source "../js";
-@plugin "daisyui";
 
-@layer base {
-    /* 裸表单控件兜底样式：Django 默认渲染且未加类的 input/textarea/select */
-    input[type="text"],
-    input[type="email"],
-    input[type="password"],
-    input[type="number"],
-    input[type="search"],
-    input[type="url"],
-    input[type="tel"],
-    textarea,
-    select {
-        @apply mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 focus:outline-none;
-    }
-
-    label {
-        @apply text-sm font-medium text-gray-700;
-    }
+@plugin "daisyui" {
+    themes: light --default, dark --prefersdark, corporate, warm;
 }
 
-@layer components {
-    /* 表单字段错误提示（按钮、卡片等组件类统一使用 DaisyUI：btn / card 等） */
-    .form-error {
-        @apply mt-1 text-sm text-red-600;
-    }
+/* 自定义暖色主题：琥珀陶土 primary + 暖白 base + 墨绿 accent，大圆角软阴影 */
+@plugin "daisyui/theme" {
+    name: "warm";
+    default: false;
+    prefersdark: false;
+    color-scheme: light;
+
+    --color-base-100: oklch(98.5% 0.012 85);
+    --color-base-200: oklch(95.5% 0.018 80);
+    --color-base-300: oklch(91% 0.025 75);
+    --color-base-content: oklch(30% 0.03 60);
+    --color-primary: oklch(66% 0.14 55);
+    --color-primary-content: oklch(98% 0.01 85);
+    --color-secondary: oklch(55% 0.06 160);
+    --color-secondary-content: oklch(98% 0.01 160);
+    --color-accent: oklch(45% 0.08 165);
+    --color-accent-content: oklch(97% 0.02 160);
+    --color-neutral: oklch(35% 0.03 60);
+    --color-neutral-content: oklch(96% 0.01 80);
+    --color-info: oklch(62% 0.1 230);
+    --color-info-content: oklch(97% 0.01 230);
+    --color-success: oklch(60% 0.13 155);
+    --color-success-content: oklch(97% 0.02 155);
+    --color-warning: oklch(75% 0.13 80);
+    --color-warning-content: oklch(30% 0.05 70);
+    --color-error: oklch(58% 0.18 25);
+    --color-error-content: oklch(97% 0.01 25);
+
+    --radius-selector: 1rem;
+    --radius-field: 0.75rem;
+    --radius-box: 1.25rem;
+    --size-selector: 0.25rem;
+    --size-field: 0.28125rem;
+    --border: 1px;
+    --depth: 1;
+    --noise: 0;
+}
+
+/* 主题字体：系统字体回退栈（不依赖外部字体 CDN），差异靠字重/字距/密度表达 */
+[data-theme="warm"] {
+    --font-sans: "Avenir Next", "Trebuchet MS", "PingFang SC", "Hiragino Sans GB",
+        "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
 }

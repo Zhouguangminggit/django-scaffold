@@ -6,7 +6,7 @@
 {% block content %}
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {# ---------- 左：基本资料展示 ---------- #}
-        <div class="card bordered bg-base-100 shadow-sm lg:col-span-1">
+        <div class="card border border-base-300 bg-base-100 shadow-sm lg:col-span-1">
             <div class="card-body items-center text-center">
                 <div class="avatar">
                     <div class="w-24 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
@@ -32,7 +32,7 @@
         {# ---------- 右：编辑资料 + 修改密码 ---------- #}
         <div class="space-y-6 lg:col-span-2">
             {# 编辑资料 #}
-            <div class="card bordered bg-base-100 shadow-sm">
+            <div class="card border border-base-300 bg-base-100 shadow-sm">
                 <div class="card-body">
                     <h3 class="card-title">编辑资料</h3>
 
@@ -45,13 +45,11 @@
                         {% include "accounts/_field.html" with field=profile_form.email %}
                         {% include "accounts/_field.html" with field=profile_form.phone %}
 
-                        <div class="form-control w-full">
-                            <label class="label" for="{{ profile_form.avatar.id_for_label }}">
-                                <span class="label-text">{{ profile_form.avatar.label }}</span>
-                            </label>
+                        <div class="w-full">
+                            <label class="mb-1 block" for="{{ profile_form.avatar.id_for_label }}">{{ profile_form.avatar.label }}</label>
                             {{ profile_form.avatar }}
                             {% for error in profile_form.avatar.errors %}
-                                <label class="label"><span class="label-text-alt text-error">{{ error }}</span></label>
+                                <p class="form-error">{{ error }}</p>
                             {% endfor %}
                         </div>
 
@@ -63,7 +61,7 @@
             </div>
 
             {# 修改密码 #}
-            <div class="card bordered bg-base-100 shadow-sm">
+            <div class="card border border-base-300 bg-base-100 shadow-sm">
                 <div class="card-body">
                     <h3 class="card-title">修改密码</h3>
 

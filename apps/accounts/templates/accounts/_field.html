@@ -1,17 +1,12 @@
 {# 通用表单字段渲染：label + 控件 + 帮助文本 + 字段错误。用法：{% include "accounts/_field.html" with field=form.username %} #}
-<div class="form-control w-full">
-    <label class="label" for="{{ field.id_for_label }}">
-        <span class="label-text">{{ field.label }}</span>
-    </label>
+{# 仅使用两内核共中性标记与语义色，label 基础样式见 static/css/_shared.css #}
+<div class="w-full">
+    <label class="mb-1 block" for="{{ field.id_for_label }}">{{ field.label }}</label>
     {{ field }}
     {% if field.help_text %}
-        <label class="label">
-            <span class="label-text-alt text-base-content/60">{{ field.help_text }}</span>
-        </label>
+        <p class="mt-1 text-xs text-base-content/60">{{ field.help_text }}</p>
     {% endif %}
     {% for error in field.errors %}
-        <label class="label">
-            <span class="label-text-alt text-error">{{ error }}</span>
-        </label>
+        <p class="form-error">{{ error }}</p>
     {% endfor %}
 </div>

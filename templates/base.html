@@ -1,16 +1,16 @@
 {% load static %}<!DOCTYPE html>
-<html lang="zh-Hans">
+<html lang="zh-Hans" data-theme="{{ FRONTEND_THEME }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="{% block meta_description %}{{ SITE_DESCRIPTION }}{% endblock %}">
     <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
 
-    {# Tailwind 构建产物（由 npm run build 生成）#}
-    <link rel="stylesheet" href="{% static 'css/dist/base.css' %}">
+    {# 当前 UI 内核的 Tailwind 构建产物（由 npm run build 生成，FRONTEND_UI 决定）#}
+    <link rel="stylesheet" href="{% static FRONTEND_CSS %}">
     {% block extra_css %}{% endblock %}
 </head>
-<body class="min-h-screen bg-gray-50 text-gray-800 antialiased">
+<body class="min-h-screen bg-base-200 text-base-content antialiased">
     {% block body %}
         {% block content %}{% endblock %}
     {% endblock %}
@@ -20,6 +20,10 @@
     {# 前端交互库（vendor 本地引入）：HTMX 负责无 JS 的局部刷新，Alpine.js 负责轻量交互 #}
     <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
     <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+    {# 内核附加 JS（flyonui 交互组件运行时；daisyui 内核为空）#}
+    {% for js_path in FRONTEND_JS %}
+        <script src="{% static js_path %}" defer></script>
+    {% endfor %}
     <script src="{% static 'js/base.js' %}" defer></script>
     <script src="{% static 'js/common.js' %}" defer></script>
     {% block extra_js %}{% endblock %}

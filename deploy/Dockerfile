@@ -21,7 +21,7 @@ COPY templates/ ./templates/
 COPY apps/ ./apps/
 COPY utils/ ./utils/
 
-# 产物输出到 /app/static/css/dist/base.css
+# 产物输出到 /app/static/css/dist/{base,flyonui}.css（双 UI 内核）与 static/js/dist/
 RUN npm run build
 
 

@@ -2,18 +2,20 @@
   "name": "django-scaffold-frontend",
   "version": "0.2.0",
   "private": true,
-  "description": "django-scaffold 前端样式构建链（Tailwind CSS v4 + DaisyUI）",
+  "description": "django-scaffold 前端样式构建链（Tailwind CSS v4 + daisyUI / FlyonUI 双内核）",
   "scripts": {
-    "build": "npm run build:admin && mkdir -p static/css/dist && tailwindcss -i static/css/base.css -o static/css/dist/base.css --minify",
-    "build:admin": "node -e \"const fs = require('node:fs'); fs.mkdirSync('static/js/dist', { recursive: true }); fs.copyFileSync('node_modules/echarts/dist/echarts.min.js', 'static/js/dist/echarts.min.js')\"",
-    "dev": "mkdir -p static/css/dist && tailwindcss -i static/css/base.css -o static/css/dist/base.css --watch",
-    "build:win": "npm run build:admin && (if not exist \"static\\css\\dist\" mkdir \"static\\css\\dist\") && tailwindcss -i static/css/base.css -o static/css/dist/base.css --minify",
-    "dev:win": "if not exist \"static\\css\\dist\" mkdir \"static\\css\\dist\" && tailwindcss -i static/css/base.css -o static/css/dist/base.css --watch"
+    "build": "npm run build:admin && mkdir -p static/css/dist && tailwindcss -i static/css/base.css -o static/css/dist/base.css --minify && tailwindcss -i static/css/flyonui.css -o static/css/dist/flyonui.css --minify",
+    "build:admin": "node -e \"const fs = require('node:fs'); fs.mkdirSync('static/js/dist', { recursive: true }); const copies = [['node_modules/echarts/dist/echarts.min.js', 'static/js/dist/echarts.min.js'], ['node_modules/flyonui/flyonui.js', 'static/js/dist/flyonui.js']]; for (const [src, dest] of copies) { if (!fs.existsSync(src)) throw new Error('缺少构建源文件: ' + src); fs.copyFileSync(src, dest); }\"",
+    "dev": "mkdir -p static/css/dist && concurrently -n daisy,flyon -c blue,magenta \"tailwindcss -i static/css/base.css -o static/css/dist/base.css --watch\" \"tailwindcss -i static/css/flyonui.css -o static/css/dist/flyonui.css --watch\"",
+    "build:win": "npm run build:admin && (if not exist \"static\\css\\dist\" mkdir \"static\\css\\dist\") && tailwindcss -i static/css/base.css -o static/css/dist/base.css --minify && tailwindcss -i static/css/flyonui.css -o static/css/dist/flyonui.css --minify",
+    "dev:win": "(if not exist \"static\\css\\dist\" mkdir \"static\\css\\dist\") && concurrently -n daisy,flyon -c blue,magenta \"tailwindcss -i static/css/base.css -o static/css/dist/base.css --watch\" \"tailwindcss -i static/css/flyonui.css -o static/css/dist/flyonui.css --watch\""
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.0",
+    "concurrently": "^10.1.0",
     "daisyui": "^5.0.0",
     "echarts": "6.0.0",
+    "flyonui": "^2.4.1",
     "tailwindcss": "^4.3.0"
   },
   "engines": {

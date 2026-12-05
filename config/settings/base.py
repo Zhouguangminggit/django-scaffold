@@ -16,6 +16,11 @@ from utils.admin_theme import (
     check_admin_theme_dependency,
     validate_admin_ui,
 )
+from utils.frontend_theme import (
+    build_frontend_settings,
+    validate_frontend_theme,
+    validate_frontend_ui,
+)
 from utils.log import build_logging_config
 
 # 项目根目录：config/settings/base.py -> 上溯三级
@@ -76,6 +81,10 @@ ADMIN_UI = validate_admin_ui(env("ADMIN_UI", default="unfold"))
 check_admin_theme_dependency(ADMIN_UI)
 ADMIN_THEME_APPS = build_third_party_apps(ADMIN_UI)
 
+# 前台 UI 内核与主题预设（daisyui / flyonui），完整配置见 utils/frontend_theme.py
+FRONTEND_UI = validate_frontend_ui(env("FRONTEND_UI", default="daisyui"))
+FRONTEND_THEME = validate_frontend_theme(FRONTEND_UI, env("FRONTEND_THEME", default=""))
+
 INSTALLED_APPS = (
     ADMIN_THEME_APPS
     + ["apps.licensing"]
@@ -109,7 +118,9 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "templates"],
+        # 内核覆盖层前置：templates/ui/<kernel>/ 下的同名模板（includes 差异组件）
+        # 优先于默认层 templates/ 解析，业务模板保持单源、内核无关。
+        "DIRS": [BASE_DIR / "templates" / "ui" / FRONTEND_UI, BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -119,6 +130,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "utils.context_processors.site_info",
                 "utils.context_processors.notification_badge",
+                "utils.context_processors.frontend_ui",
             ],
             # 全局内置模板标签，无需在每个模板 {% load %}
             "builtins": [
@@ -249,6 +261,12 @@ globals().update(
         menu_settings=_ADMIN_MENU_SETTINGS,
     )
 )
+
+# ----------------------------- 前台主题全局配置 -----------------------------
+# 依据 FRONTEND_UI / FRONTEND_THEME 注入前端配置：
+# CSS 产物路径、内核附加 JS、表单控件类串、当前内核主题名单。
+# 模板经 utils.context_processors.frontend_ui 取值；具体定义见 utils/frontend_theme.py。
+globals().update(build_frontend_settings(FRONTEND_UI, FRONTEND_THEME))
 
 # 产品交付授权（默认关闭）
 LICENSE_ENABLED = env.bool("LICENSE_ENABLED", default=False)

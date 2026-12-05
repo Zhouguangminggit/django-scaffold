@@ -29,7 +29,7 @@
 | --- | --- |
 | 后端 | Python 3.12+、Django 5.2、函数视图、Django 模板 |
 | 工程化 | uv + `pyproject.toml` + `uv.lock`；Make 作为统一命令入口 |
-| 前端 | Node 22、Tailwind CSS v4、DaisyUI；样式产物由 `make css` 生成 |
+| 前端 | Node 22、Tailwind CSS v4、双 UI 内核 daisyUI / FlyonUI（`FRONTEND_UI` 切换）；样式产物由 `make css` 生成 |
 | 数据 | 开发默认 SQLite，生产 MySQL；数据库变更必须提交 migrations |
 | 异步 | Celery + Redis；周期任务由 django-celery-beat 管理，结果落库 |
 | 质量 | pytest + pytest-django、Ruff；行宽 100，双引号，4 空格缩进 |
@@ -80,7 +80,8 @@
 | 异步/定时任务 | 业务 app 的 `tasks.py` | 本地用 `make worker`、`make beat`；任务保持幂等并记录失败上下文 |
 | 后端日志 | `from loguru import logger` | 不新增 `print` 或独立 logging 配置；不要记录密码、令牌和敏感内容 |
 | 通用校验、权限、分页、图片等 | `utils/` | 先搜索复用；业务开发中识别到无业务耦合的通用能力可沉淀到 `utils/` 并补测试，不重复造轮子 |
-| 前台页面 | `layouts/frontend.html`、`templates/includes/` | 复用导航、消息、分页、确认弹窗；使用 Tailwind/DaisyUI |
+| 前台页面 | `layouts/frontend.html`、`templates/includes/` | 复用导航、消息、分页、确认弹窗；只用两内核共享语义类子集（见 `docs/project/frontend-ui-theme.md`），内核差异组件放 `templates/ui/<kernel>/` 覆盖层 |
+| 前台 UI 内核与主题 | `FRONTEND_UI=daisyui/flyonui` + `FRONTEND_THEME` | 装配入口 `utils/frontend_theme.py`；表单控件类取 `settings.FRONTEND_FORM_CLASSES`，tabs 容器类取 `FRONTEND_TABS_CLASS`，不写死单内核类名 |
 | 后台主题 | `ADMIN_UI=unfold/simpleui` | 不直接绑定某一主题 Admin 基类；必要时更新 `utils/admin_theme.py` 导航 |
 
 调用具体函数前先阅读其签名与测试；新增可复用能力时同时补充成功、失败和权限测试。
