@@ -14,7 +14,7 @@ def site_info(request: HttpRequest) -> dict:
     """注入站点信息与当前请求的 request-id。"""
     return {
         "SITE_NAME": getattr(settings, "SITE_NAME", "Django Scaffold"),
-        "SITE_DESCRIPTION": getattr(settings, "SITE_DESCRIPTION", "团队产品基座脚手架"),
+        "SITE_DESCRIPTION": getattr(settings, "SITE_DESCRIPTION", "AI应用开发全栈脚手架"),
         "SITE_LOGO": site_logo_url(request),
         "REQUEST_ID": getattr(request, "request_id", ""),
     }

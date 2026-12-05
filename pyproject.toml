@@ -1,7 +1,7 @@
 [project]
 name = "django-scaffold"
 version = "0.1.0"
-description = "团队产品基座脚手架 —— 基于 Django 的工程化产品基座框架"
+description = "AI应用开发全栈脚手架 —— 基于 Django 的工程化产品基座框架"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
