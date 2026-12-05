@@ -1,14 +1,16 @@
 """操作日志模块测试。
 
-覆盖：装饰器对登录 / 登出 / 注册的记录、文件上传 / 删除记录、
-匿名（登录失败）不记录、record_operation 直接调用、后台只读权限。
+覆盖：装饰器对登录 / 登出 / 注册的记录、文件上传（头像端点）记录、
+装饰器动态埋点语义、匿名（登录失败）不记录、record_operation 直接调用、后台只读权限。
 """
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import HttpResponse
 from django.test import RequestFactory
 
+from apps.audit.decorators import log_operation
 from apps.audit.models import OperationAction, OperationLog
 from apps.audit.services import record_operation
 
@@ -60,31 +62,35 @@ def test_register_records_log(client):
 # ----------------------------- 业务写操作埋点 -----------------------------
 @pytest.mark.django_db
 def test_file_upload_records_log(client, alice, tmp_path, settings):
+    """文件上传埋点经由头像即时上传端点验证（前台文件页已移除，动作类型复用 FILE_UPLOAD）。"""
     settings.MEDIA_ROOT = tmp_path
     client.force_login(alice)
     client.post(
-        "/files/upload/",
-        {
-            "file": SimpleUploadedFile("doc.txt", b"x", content_type="text/plain"),
-            "category": "document",
-        },
+        "/accounts/profile/avatar/",
+        {"avatar": SimpleUploadedFile("doc.png", b"\x89PNG fake", content_type="image/png")},
     )
     log = OperationLog.objects.filter(action=OperationAction.FILE_UPLOAD).first()
     assert log is not None
-    assert log.object_repr == "doc.txt"
+    assert log.object_repr == "doc.png"
 
 
 @pytest.mark.django_db
-def test_file_delete_records_log(client, alice, tmp_path, settings):
-    settings.MEDIA_ROOT = tmp_path
-    from apps.files.services import save_upload
+def test_log_operation_records_detail(alice):
+    """装饰器通用语义：视图内 request.audit_detail 作为操作对象记录（文件删除等后台型操作复用）。"""
 
-    entry = save_upload(SimpleUploadedFile("del.txt", b"x"), user=alice)
-    client.force_login(alice)
-    client.post(f"/files/{entry.pk}/delete/")
+    @log_operation(OperationAction.FILE_DELETE, module="files")
+    def fake_view(request):
+        request.audit_detail = "del.txt"
+        return HttpResponse("ok")
+
+    request = RequestFactory().post("/x")
+    request.user = alice
+    assert fake_view(request).status_code == 200
+
     log = OperationLog.objects.filter(action=OperationAction.FILE_DELETE).first()
     assert log is not None
     assert log.object_repr == "del.txt"
+    assert log.user == alice
 
 
 # ----------------------------- services 直接调用 -----------------------------

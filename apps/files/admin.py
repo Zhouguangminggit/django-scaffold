@@ -27,7 +27,7 @@ class FileEntryAdmin(ModelAdmin):
     )
 
     def has_add_permission(self, request):  # noqa: ANN001
-        """文件通过业务界面上传，后台禁止手动新增。"""
+        """文件由业务模块经 files service 落盘，后台禁止手动新增。"""
         return False
 
     @admin.display(description="大小")

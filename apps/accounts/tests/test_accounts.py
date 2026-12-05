@@ -1,7 +1,8 @@
 """用户账户模块测试。
 
 覆盖注册（成功/重复）、登录（成功/失败）、个人中心需登录、
-资料编辑（昵称/头像上传）、修改密码。
+资料编辑（昵称）、头像即时上传端点（合法/非法/方法/登录边界）、
+个人中心 Tab 渲染与回跳锚点、修改密码。
 """
 
 import io
@@ -79,6 +80,25 @@ def test_login_failure(client, user):
 
 # ----------------------------- 个人中心 -----------------------------
 @pytest.mark.django_db
+def test_profile_requires_login(client):
+    resp = client.get("/accounts/profile/")
+    assert resp.status_code == 302
+    assert "/accounts/login/" in resp["Location"]
+
+
+@pytest.mark.django_db
+def test_profile_page_renders_registered_tabs(client, user):
+    client.force_login(user)
+    body = client.get("/accounts/profile/").content.decode()
+    assert "个人资料" in body
+    assert "我的通知" in body
+    assert "修改密码" in body
+    # Tab 面板内容由注册表模板渲染
+    assert "保存资料" in body
+    assert "更新密码" in body
+
+
+@pytest.mark.django_db
 def test_profile_update_nickname(client, user):
     client.force_login(user)
     resp = client.post(
@@ -86,29 +106,57 @@ def test_profile_update_nickname(client, user):
         {"form": "profile", "nickname": "新昵称", "email": "", "phone": ""},
     )
     assert resp.status_code == 302
+    assert resp["Location"].endswith("/accounts/profile/#tab=profile")
     user.refresh_from_db()
     assert user.nickname == "新昵称"
 
 
+# ----------------------------- 头像即时上传 -----------------------------
 @pytest.mark.django_db
-def test_profile_update_avatar(client, user):
+def test_avatar_update_success(client, user, tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path
     client.force_login(user)
-    resp = client.post(
-        "/accounts/profile/",
-        {
-            "form": "profile",
-            "nickname": user.nickname,
-            "email": "",
-            "phone": "",
-            "avatar": _png_upload(),
-        },
-    )
-    assert resp.status_code == 302
+    resp = client.post("/accounts/profile/avatar/", {"avatar": _png_upload()})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["ok"] is True
+    assert data["avatar_url"]
+
     user.refresh_from_db()
-    assert user.avatar  # 头像已保存
+    assert user.avatar
     # 头像被压缩到 512px 以内
     with Image.open(user.avatar.path) as img:
         assert max(img.size) <= 512
+
+
+@pytest.mark.django_db
+def test_avatar_update_rejects_non_image(client, user, tmp_path, settings):
+    settings.MEDIA_ROOT = tmp_path
+    client.force_login(user)
+    bad = SimpleUploadedFile("notes.txt", b"hello", content_type="text/plain")
+    resp = client.post("/accounts/profile/avatar/", {"avatar": bad})
+    assert resp.status_code == 400
+    assert resp.json()["ok"] is False
+
+
+@pytest.mark.django_db
+def test_avatar_update_rejects_missing_file(client, user):
+    client.force_login(user)
+    resp = client.post("/accounts/profile/avatar/", {})
+    assert resp.status_code == 400
+
+
+@pytest.mark.django_db
+def test_avatar_update_post_only(client, user):
+    client.force_login(user)
+    assert client.get("/accounts/profile/avatar/").status_code == 405
+
+
+@pytest.mark.django_db
+def test_avatar_update_requires_login(client):
+    resp = client.post("/accounts/profile/avatar/", {})
+    assert resp.status_code == 302
+    assert "/accounts/login/" in resp["Location"]
 
 
 @pytest.mark.django_db
@@ -125,6 +173,7 @@ def test_password_change(client, user):
         },
     )
     assert resp.status_code == 302
+    assert resp["Location"].endswith("#tab=password")
     user.refresh_from_db()
     assert user.check_password(new_password)
 

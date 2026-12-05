@@ -71,6 +71,14 @@ FRONTEND_TABS_CLASSES: dict[str, str] = {
     "flyonui": "tabs-bordered",
 }
 
+# 消息提示（Toast）基类按内核取形态：daisyUI 用实心 alert，FlyonUI 用浅色 alert-soft。
+# alert-{info,success,warning,error} 语义后缀两库同构，模板与 common.js 统一取
+# {{ FRONTEND_ALERT_BASE_CLASS }}，不写死单内核类名。
+FRONTEND_ALERT_BASE_CLASSES: dict[str, str] = {
+    "daisyui": "alert",
+    "flyonui": "alert alert-soft",
+}
+
 
 def validate_frontend_ui(value: str | None) -> str:
     """校验并规范化 FRONTEND_UI 取值，空值回退默认内核。"""
@@ -103,6 +111,7 @@ def build_frontend_settings(ui: str, theme: str | None) -> dict:
     - FRONTEND_JS：当前内核附加 JS（flyonui 交互组件运行时）；
     - FRONTEND_FORM_CLASSES：表单控件类串，业务 forms 统一取值；
     - FRONTEND_TABS_CLASS：当前内核的 tabs 容器变体类；
+    - FRONTEND_ALERT_BASE_CLASS：当前内核的消息提示基类；
     - FRONTEND_THEMES：当前内核主题名单（供文档 / 调试）。
     """
     ui = validate_frontend_ui(ui)
@@ -114,5 +123,6 @@ def build_frontend_settings(ui: str, theme: str | None) -> dict:
         "FRONTEND_JS": [] if ui == "daisyui" else ["js/dist/flyonui.js"],
         "FRONTEND_FORM_CLASSES": dict(FRONTEND_FORM_CLASSES[ui]),
         "FRONTEND_TABS_CLASS": FRONTEND_TABS_CLASSES[ui],
+        "FRONTEND_ALERT_BASE_CLASS": FRONTEND_ALERT_BASE_CLASSES[ui],
         "FRONTEND_THEMES": dict(FRONTEND_THEME_PRESETS[ui]),
     }

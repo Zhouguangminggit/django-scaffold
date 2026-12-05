@@ -1,0 +1,13 @@
+{# 个人中心 - 个人资料 Tab：昵称 / 邮箱 / 手机号。头像由左侧头像区即时更新，不在此表单。 #}
+<form method="post" action="{% url 'accounts:profile' %}" novalidate class="max-w-xl space-y-4">
+    {% csrf_token %}
+    <input type="hidden" name="form" value="profile">
+
+    {% include "accounts/_field.html" with field=profile_form.nickname %}
+    {% include "accounts/_field.html" with field=profile_form.email %}
+    {% include "accounts/_field.html" with field=profile_form.phone %}
+
+    <div class="card-actions justify-end pt-2">
+        <button type="submit" class="btn btn-primary btn-sm">保存资料</button>
+    </div>
+</form>

@@ -48,6 +48,17 @@ def mask_email_filter(value) -> str:
     return mask_email(str(value or ""))
 
 
+@register.filter(name="toast_level")
+def toast_level(tags: str) -> str:
+    """Django messages 级别标记转共享语义后缀，供 alert-{level} 与图标分支取值。
+
+    用法：{% with level=message.tags|toast_level %}
+    """
+    known = {"error", "success", "warning", "info"}
+    value = str(tags or "").split()[0] if tags else ""
+    return value if value in known else "info"
+
+
 @register.filter(name="placeholder")
 def placeholder(value, default: str = "-") -> str:
     """空值占位符。用法：{{ obj.nickname|placeholder:"未填写" }}"""

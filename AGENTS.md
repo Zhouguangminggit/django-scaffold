@@ -76,12 +76,15 @@
 | 登录、注册、资料、用户模型 | `apps.accounts` | 使用 Django auth 和 `get_user_model()`，不要新建 User 模型 |
 | 文件上传、删除、权限查询 | `apps.files.services`、`apps.files.selectors` | 使用 `save_upload()`、`delete_file()` 及可访问文件查询，不绕过大小/扩展名校验 |
 | 操作审计 | `apps.audit.decorators.log_operation` | 放在权限装饰器内侧；动作类型复用或扩展 `OperationAction` |
-| 单用户通知、公告、已读 | `apps.notifications.services` | 业务事件调用通知 service，不直接创建收件记录 |
+| 单用户通知、公告、已读 | `apps.notifications.services` | 业务事件调用通知 service，不直接创建收件记录；前台入口固定为 navbar 铃铛预览面板 + 个人中心「我的通知」Tab，不新建独立通知页面 |
 | 异步/定时任务 | 业务 app 的 `tasks.py` | 本地用 `make worker`、`make beat`；任务保持幂等并记录失败上下文 |
 | 后端日志 | `from loguru import logger` | 不新增 `print` 或独立 logging 配置；不要记录密码、令牌和敏感内容 |
 | 通用校验、权限、分页、图片等 | `utils/` | 先搜索复用；业务开发中识别到无业务耦合的通用能力可沉淀到 `utils/` 并补测试，不重复造轮子 |
-| 前台页面 | `layouts/frontend.html`、`templates/includes/` | 复用导航、消息、分页、确认弹窗；只用两内核共享语义类子集（见 `docs/project/frontend-ui-theme.md`），内核差异组件放 `templates/ui/<kernel>/` 覆盖层 |
-| 前台 UI 内核与主题 | `FRONTEND_UI=daisyui/flyonui` + `FRONTEND_THEME` | 装配入口 `utils/frontend_theme.py`；表单控件类取 `settings.FRONTEND_FORM_CLASSES`，tabs 容器类取 `FRONTEND_TABS_CLASS`，不写死单内核类名 |
+| 前台页面 | `layouts/frontend.html`、`templates/includes/` | 复用导航、分页、确认弹窗；主内容区全宽布满（仅 `px-4 lg:px-6` 边距，不用 `max-w` 居中容器）；只用两内核共享语义类子集（见 `docs/project/frontend-ui-theme.md`），内核差异组件放 `templates/ui/<kernel>/` 覆盖层 |
+| 前台消息提示 | `templates/includes/messages.html` + `window.showToast(text, level)` | 服务端 Django messages 与异步提示统一走右上角 Toast 浮层（滑入后 3 秒渐隐，宽度随文案自适应换行），基类取 `FRONTEND_ALERT_BASE_CLASS`；文案写「动作结果 + 必要下一步」，不新建提示条、弹窗或内核分支模板 |
+| 前台/后台管理边界 | 前台导航与页面只放面向普通用户的功能 | 管理型能力（文件管理、审计日志等）统一由 Django Admin 后台承载，不为其新建前台页面或导航入口；前台 navbar 仅"首页"+ 铃铛消息预览 + 用户下拉（个人中心 / 消息通知 / 后台管理入口仅 staff 可见） |
+| 个人中心 Tab 扩展 | `apps.accounts` 的 `PROFILE_TABS` 注册表 | 业务模块新增 Tab（通知 / 订单 / 审核 / 收藏等）时在注册表追加 `{id, label, template}` 并提供模板片段（数据在 `profile_view` 组装），不改 `profile.html` 骨架；头像走 `accounts:avatar` 即时上传端点，不放普通表单 |
+| 前台 UI 内核与主题 | `FRONTEND_UI=daisyui/flyonui` + `FRONTEND_THEME` | 装配入口 `utils/frontend_theme.py`；表单控件类取 `settings.FRONTEND_FORM_CLASSES`，tabs 容器类取 `FRONTEND_TABS_CLASS`，消息提示基类取 `FRONTEND_ALERT_BASE_CLASS`，不写死单内核类名 |
 | 后台主题 | `ADMIN_UI=unfold/simpleui` | 不直接绑定某一主题 Admin 基类；必要时更新 `utils/admin_theme.py` 导航 |
 
 调用具体函数前先阅读其签名与测试；新增可复用能力时同时补充成功、失败和权限测试。

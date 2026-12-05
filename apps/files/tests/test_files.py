@@ -1,15 +1,19 @@
 """文件管理模块测试。
 
-覆盖：上传落盘、列表可见性隔离、下载权限、删除清理物理文件、
-超大 / 非法类型拒绝、服务函数直接复用。
+文件管理为后台型能力（前台页面已移除），覆盖：上传落盘、
+selector 可见性与访问隔离、删除清理物理文件、超大 / 非法类型拒绝、
+后台 Admin 只读管理边界。
 """
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
 
 from apps.files.models import FileCategory, FileEntry
+from apps.files.selectors import get_accessible_file, visible_files
 from apps.files.services import delete_file, save_upload
 
 User = get_user_model()
@@ -68,68 +72,66 @@ def test_delete_file_removes_physical(alice, tmp_path, settings):
     assert not entry.file.storage.exists(stored)
 
 
-# ----------------------------- 视图：列表可见性 -----------------------------
+# ----------------------------- selector 可见性隔离 -----------------------------
 @pytest.mark.django_db
-def test_list_only_own_files(client, alice, admin_user, tmp_path, settings):
+def test_visible_files_only_own_for_normal_user(alice, admin_user, tmp_path, settings):
     settings.MEDIA_ROOT = tmp_path
-    save_upload(_upload(name="mine.txt"), user=alice)
-    save_upload(_upload(name="theirs.txt"), user=admin_user)
+    mine = save_upload(_upload(name="mine.txt"), user=alice)
+    theirs = save_upload(_upload(name="theirs.txt"), user=admin_user)
 
-    client.force_login(alice)
-    body = client.get("/files/").content.decode()
-    assert "mine.txt" in body
-    assert "theirs.txt" not in body
+    entries = visible_files(alice)
+    assert mine in entries
+    assert theirs not in entries
+
+    # staff 可见全部
+    assert theirs in visible_files(admin_user)
 
 
 @pytest.mark.django_db
-def test_admin_sees_all_files(client, alice, admin_user, tmp_path, settings):
+def test_visible_files_category_filter(alice, tmp_path, settings):
     settings.MEDIA_ROOT = tmp_path
-    save_upload(_upload(name="mine.txt"), user=alice)
-
-    client.force_login(admin_user)
-    body = client.get("/files/").content.decode()
-    assert "mine.txt" in body
-
-
-# ----------------------------- 视图：上传 / 下载 / 删除 -----------------------------
-@pytest.mark.django_db
-def test_upload_view(client, alice, tmp_path, settings):
-    settings.MEDIA_ROOT = tmp_path
-    client.force_login(alice)
-    resp = client.post("/files/upload/", {"file": _upload(name="up.txt"), "category": "document"})
-    assert resp.status_code == 302
-    assert FileEntry.objects.filter(uploader=alice, original_name="up.txt").exists()
+    doc = save_upload(_upload(name="a.txt"), user=alice, category=FileCategory.DOCUMENT)
+    img = save_upload(_upload(name="b.png"), user=alice, category=FileCategory.IMAGE)
+    assert list(visible_files(alice, category=FileCategory.DOCUMENT)) == [doc]
+    assert img not in visible_files(alice, category=FileCategory.DOCUMENT)
 
 
 @pytest.mark.django_db
-def test_download_permission(client, alice, admin_user, tmp_path, settings):
+def test_get_accessible_file_permission(alice, tmp_path, settings):
     settings.MEDIA_ROOT = tmp_path
     entry = save_upload(_upload(name="secret.txt"), user=alice)
 
-    # 他人（非 staff）无法下载
-    client.force_login(admin_user)
-    other = User.objects.create_user(username="mallory", password=PASSWORD, is_staff=False)
-    client.force_login(other)
-    assert client.get(f"/files/{entry.pk}/download/").status_code == 404
-
-    # 本人可下载
-    client.force_login(alice)
-    resp = client.get(f"/files/{entry.pk}/download/")
-    assert resp.status_code == 200
+    mallory = User.objects.create_user(username="mallory", password=PASSWORD)
+    assert get_accessible_file(mallory, entry.pk) is None
+    assert get_accessible_file(alice, entry.pk) == entry
+    assert get_accessible_file(alice, 999999) is None
 
 
+# ----------------------------- 后台 Admin 管理边界 -----------------------------
 @pytest.mark.django_db
-def test_delete_view_removes_entry(client, alice, tmp_path, settings):
+def test_admin_changelist_visible_for_staff_and_add_denied(
+    client, alice, admin_user, tmp_path, settings
+):
     settings.MEDIA_ROOT = tmp_path
-    entry = save_upload(_upload(name="del.txt"), user=alice)
-    client.force_login(alice)
-    resp = client.post(f"/files/{entry.pk}/delete/")
-    assert resp.status_code == 302
-    assert not FileEntry.objects.filter(pk=entry.pk).exists()
+    save_upload(_upload(name="mine.txt"), user=alice)
+    admin_user.user_permissions.add(
+        Permission.objects.get(codename="view_fileentry"),
+        Permission.objects.get(codename="change_fileentry"),
+    )
+
+    client.force_login(admin_user)
+    resp = client.get(reverse("admin:files_fileentry_changelist"))
+    assert resp.status_code == 200
+    assert "mine.txt" in resp.content.decode()
+
+    # 后台禁止手动新增文件记录
+    add_resp = client.get(reverse("admin:files_fileentry_add"))
+    assert add_resp.status_code == 403
 
 
 @pytest.mark.django_db
-def test_list_requires_login(client):
-    resp = client.get("/files/")
+def test_admin_pages_require_staff(client, alice):
+    client.force_login(alice)
+    resp = client.get(reverse("admin:files_fileentry_changelist"))
     assert resp.status_code == 302
-    assert "/accounts/login/" in resp["Location"]
+    assert "/admin/login/" in resp["Location"]

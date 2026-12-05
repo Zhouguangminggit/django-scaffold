@@ -47,24 +47,22 @@ django-scaffold/
 │   │       └── accounts/                  # 账户模块页面模板
 │   │           ├── login.html
 │   │           ├── register.html
-│   │           └── profile.html
+│   │           ├── profile.html           # 个人中心：3:7 全宽分栏 + Tab 注册表渲染
+│   │           ├── _field.html            # 通用表单字段片段
+│   │           ├── _tab_profile.html      # 个人资料 Tab
+│   │           └── _tab_password.html     # 修改密码 Tab
 │   │
 │   │
-│   ├── files/                            # 文件管理模块
+│   ├── files/                            # 文件管理模块（管理型能力，仅后台 Admin，无前台页面）
 │   │   ├── __init__.py
 │   │   ├── apps.py
 │   │   ├── models.py                      # 文件记录、文件元数据
-│   │   ├── forms.py                       # 文件上传表单
-│   │   ├── urls.py                        # 文件模块路由
-│   │   ├── views.py                       # 上传、下载请求处理
 │   │   ├── services.py                    # 文件上传、删除、关联逻辑
 │   │   ├── selectors.py                   # 文件查询逻辑
 │   │   ├── admin.py
 │   │   ├── migrations/
-│   │   ├── tests/
-│   │   │   └── __init__.py
-│   │   └── templates/
-│   │       └── files/                     # 文件管理页面
+│   │   └── tests/
+│   │       └── __init__.py
 │   │
 │   ├── audit/                            # 操作日志模块（按需启用）
 │   │   ├── __init__.py
@@ -144,7 +142,7 @@ django-scaffold/
 │   │   ├── footer.html                   # 页面底部
 │   │   ├── navbar.html                   # 导航栏
 │   │   ├── pagination.html               # 分页组件
-│   │   ├── messages.html                 # 消息提示
+│   │   ├── messages.html                 # 消息提示（右上角 Toast 浮层，内核自适应）
 │   │   └── confirm_modal.html            # 通用确认弹窗
 │   │
 │   ├── ui/                               # 前台 UI 内核覆盖层（TEMPLATES DIRS 前置，同名优先）
@@ -162,7 +160,7 @@ django-scaffold/
 │
 ├── static/                               # 项目静态资源
 │   ├── css/
-│   │   ├── _shared.css                   # 两内核共享兜底样式（裸控件 / .form-error，语义色）
+│   │   ├── _shared.css                   # 两内核共享样式（裸控件 / .form-error / Toast 动画，语义色）
 │   │   ├── base.css                      # daisyUI 入口（@plugin "daisyui" + warm 自定义主题）
 │   │   ├── flyonui.css                   # FlyonUI 入口（@plugin "flyonui" + daisyUI 同构兼容层）
 │   │   └── dist/                         # Tailwind 构建产物：base.css / flyonui.css（git 忽略）

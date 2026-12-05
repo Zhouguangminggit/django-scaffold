@@ -1,17 +1,40 @@
-{# 全局消息提示：读取 Django messages 框架，使用 DaisyUI alert 组件 #}
-{% if messages %}
-    <div class="space-y-2 py-3">
-        {% for message in messages %}
-            <div data-message data-autohide="5000"
-                 class="alert text-sm
-                        {% if message.tags == 'error' %}alert-error
-                        {% elif message.tags == 'success' %}alert-success
-                        {% elif message.tags == 'warning' %}alert-warning
-                        {% else %}alert-info{% endif %}">
+{# 全局消息提示层：右上角浮层，自右侧滑入展示 3 秒后渐隐（动画见 static/css/_shared.css，计时见 static/js/common.js）。 #}
+{# 基类取 FRONTEND_ALERT_BASE_CLASS 适配当前内核形态，alert-{level} 为两内核共享语义后缀。 #}
+{# window.showToast(text, level) 复用同一 DOM 结构，异步场景提示与服务端 messages 表现一致。 #}
+{# 条目宽度随文案自适应（min-w-48 保底、max-w-sm 换行），过长不截断，保证整句可读。 #}
+<div data-toast-root data-alert-base="{{ FRONTEND_ALERT_BASE_CLASS }}"
+     class="pointer-events-none fixed right-0 top-0 z-[100] flex max-h-screen flex-col items-end justify-start gap-3 p-4 pt-20">
+    {% for message in messages %}
+        {% with level=message.tags|toast_level %}
+            <div data-toast role="alert"
+                 class="{{ FRONTEND_ALERT_BASE_CLASS }} alert-{{ level }} toast-card pointer-events-auto flex w-auto min-w-48 max-w-sm items-center justify-start gap-2.5 rounded-box px-4 py-2.5 text-start text-sm leading-relaxed shadow-lg">
+                {% if level == "success" %}
+                    <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                         stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                              d="M9 12.75L11.25 15 15 10.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                {% elif level == "error" %}
+                    <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                         stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                              d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                {% elif level == "warning" %}
+                    <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                         stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                              d="M12 9v3.75m0 3.75h.008H12zM21.5 19.5h-19L12 3l9.5 16.5z"/>
+                    </svg>
+                {% else %}
+                    <svg class="size-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                         stroke-width="2" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round"
+                              d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/>
+                    </svg>
+                {% endif %}
                 <span>{{ message }}</span>
-                <button type="button" data-dismiss
-                        class="btn btn-ghost btn-xs ml-auto" aria-label="关闭">&times;</button>
             </div>
-        {% endfor %}
-    </div>
-{% endif %}
+        {% endwith %}
+    {% endfor %}
+</div>

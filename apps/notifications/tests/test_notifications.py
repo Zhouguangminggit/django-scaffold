@@ -104,35 +104,80 @@ def test_delete_is_soft_and_per_user(alice, bob):
     assert inbox(bob).filter(message=message).exists()
 
 
-# ----------------------------- 路由 / 视图 -----------------------------
+# ----------------------------- 个人中心「我的通知」Tab 与动作端点 -----------------------------
 @pytest.mark.django_db
-def test_list_view_requires_login(client):
-    resp = client.get("/notifications/")
-    assert resp.status_code == 302
-    assert "/accounts/login/" in resp["Location"]
+def test_profile_notifications_tab_lists_inbox(client, alice):
+    notify_user(alice, "Tab 消息", "Tab 正文")
+    c = Client()
+    c.force_login(alice)
+    body = c.get("/accounts/profile/").content.decode()
+    assert "我的通知" in body
+    assert "Tab 消息" in body
 
 
 @pytest.mark.django_db
-def test_detail_view_marks_read(client, alice):
-    notify_user(alice, "详情", "正文内容")
+def test_nid_query_marks_read_and_expands(client, alice):
+    """铃铛面板点击消息跳入：?nid= 打开即已读，并把该条作为展开项传给 Tab。"""
+    notify_user(alice, "铃铛直达", "正文")
     entry = MessageRecipient.objects.get(user=alice)
     c = Client()
     c.force_login(alice)
-    resp = c.get(f"/notifications/{entry.pk}/")
+    resp = c.get(f"/accounts/profile/?nid={entry.pk}")
     assert resp.status_code == 200
-    assert "正文内容" in resp.content.decode()
+    assert f'openNid: "{entry.pk}"' in resp.content.decode()
     entry.refresh_from_db()
     assert entry.is_read
 
 
 @pytest.mark.django_db
-def test_detail_view_blocks_other_user(client, alice, bob):
+def test_nid_of_other_user_not_read_or_expanded(client, alice, bob):
     notify_user(alice, "私密", "内容")
     entry = MessageRecipient.objects.get(user=alice)
     c = Client()
     c.force_login(bob)
-    resp = c.get(f"/notifications/{entry.pk}/")
-    assert resp.status_code == 404
+    resp = c.get(f"/accounts/profile/?nid={entry.pk}")
+    assert resp.status_code == 200
+    assert f'openNid: "{entry.pk}"' not in resp.content.decode()
+    entry.refresh_from_db()
+    assert not entry.is_read
+
+
+@pytest.mark.django_db
+def test_mark_read_ajax_returns_json(client, alice):
+    notify_user(alice, "1", "内容")
+    entry = MessageRecipient.objects.get(user=alice)
+    c = Client()
+    c.force_login(alice)
+    resp = c.post(f"/notifications/{entry.pk}/read/", headers={"x-requested-with": "fetch"})
+    assert resp.status_code == 200
+    assert resp.json() == {"ok": True}
+    entry.refresh_from_db()
+    assert entry.is_read
+
+
+@pytest.mark.django_db
+def test_mark_read_plain_redirects_to_tab(client, alice):
+    notify_user(alice, "1", "内容")
+    entry = MessageRecipient.objects.get(user=alice)
+    c = Client()
+    c.force_login(alice)
+    resp = c.post(f"/notifications/{entry.pk}/read/")
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("#tab=notifications")
+
+
+@pytest.mark.django_db
+def test_mark_read_get_not_allowed(client, alice):
+    c = Client()
+    c.force_login(alice)
+    assert c.get("/notifications/1/read/").status_code == 405
+
+
+@pytest.mark.django_db
+def test_action_endpoints_require_login(client):
+    resp = client.post("/notifications/1/read/")
+    assert resp.status_code == 302
+    assert "/accounts/login/" in resp["Location"]
 
 
 @pytest.mark.django_db
@@ -143,6 +188,7 @@ def test_delete_view_post(client, alice):
     c.force_login(alice)
     resp = c.post(f"/notifications/{entry.pk}/delete/")
     assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("#tab=notifications")
     entry.refresh_from_db()
     assert entry.deleted
 
@@ -164,9 +210,11 @@ def test_unread_badge_in_navbar(client, alice):
     c = Client()
     c.force_login(alice)
     body = c.get("/").content.decode()
+    # 铃铛预览面板：角标计数 + 最近消息标题直达个人中心通知 Tab
     assert "消息通知" in body
-    # 未读角标显示 1
     assert "badge-error" in body and ">1</span>" in body
+    assert "角标" in body
+    assert "#tab=notifications" in body
 
 
 # ----------------------------- 事件自动通知 -----------------------------

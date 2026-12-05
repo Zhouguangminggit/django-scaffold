@@ -37,7 +37,7 @@
 | `static/css/base.css` | `static/css/dist/base.css` | daisyUI |
 | `static/css/flyonui.css` | `static/css/dist/flyonui.css` | FlyonUI |
 
-- 公共兜底样式（裸控件、`.form-error`）在 `static/css/_shared.css`，两入口共同 import，全部使用语义色。
+- 公共兜底样式（裸控件、`.form-error`）与消息提示进出动画（`.toast-card`）在 `static/css/_shared.css`，两入口共同 import，全部使用语义色。
 - `make css`（`npm run build`）一次编译两套产物；`make css-watch` 用 `concurrently` 双 watch（跨平台，Windows 用 `npm run dev:win`）。
 - `flyonui.js`（dropdown 等交互组件运行时）由 build 脚本从 `node_modules/flyonui/flyonui.js` 复制到 `static/js/dist/flyonui.js`（与 echarts 同款做法，含存在性断言）。
 - Docker 镜像构建期固化 CSS，两套产物均已预编译并整目录 COPY；运行时改 `.env` 只切换引用，不重编译。
@@ -50,6 +50,7 @@
 - `FRONTEND_JS`：当前内核附加 JS（flyonui 为 `js/dist/flyonui.js`），defer 注入；
 - `FRONTEND_FORM_CLASSES`：表单控件类串，业务 forms 在 `__init__` 期读取；
 - `FRONTEND_TABS_CLASS`：tabs 容器变体类（daisyui `tabs-box` / flyonui `tabs-bordered`）；
+- `FRONTEND_ALERT_BASE_CLASS`：消息提示 Toast 基类（daisyui 实心 `alert` / flyonui 浅色 `alert alert-soft`），`alert-{info,success,warning,error}` 后缀两内核共享；
 - `<html data-theme="{{ FRONTEND_THEME }}">` 激活主题。
 
 `utils.context_processors.frontend_ui` 将上述变量注入所有模板。
@@ -71,6 +72,13 @@ TEMPLATES["DIRS"] = [templates/ui/<FRONTEND_UI>, templates]
 3. **表单控件类**：统一取 `settings.FRONTEND_FORM_CLASSES`，不写死类常量；不使用 daisyUI v4 遗留类（`input-bordered`、`form-control`、`label-text`、`tabs-boxed` 等，v5 已失效）。
 4. **htmx 局部刷新**：FlyonUI 交互组件（dropdown 等）依赖 JS 初始化；htmx swap 新内容后需调用 `window.HSStaticMethods.autoInit()`（daisyUI 内核无此需求，调用前判断 `window.HSStaticMethods` 存在）。
 5. **确认弹窗**：`includes/confirm_modal.html` 为自定义遮罩 + `hidden/flex` 契约（`common.js` 驱动），两内核通用，不接 FlyonUI modal JS。
+6. **消息提示**：统一由 `includes/messages.html` 的右上角 Toast 浮层承载（`layouts/frontend.html` 末尾引入，脱离文档流，`pt-20` 避开 sticky 导航栏），服务端 Django messages 自动渲染，自右侧滑入展示 3 秒后渐隐；异步场景调用 `window.showToast(text, level)`（level 取 `success/error/warning/info`），不另建提示条或弹窗。基类一律取 `FRONTEND_ALERT_BASE_CLASS`，级别后缀与图标用 `message.tags|toast_level` 归一，不在模板写内核分支。条目宽度随文案自适应（`min-w-48` 保底、`max-w-sm` 处换行，不截断），模板与 `common.js` 的条目类名由 `test_toast_item_classes_stay_in_sync_between_template_and_js` 守护一致。文案统一「动作结果 + 必要下一步」，如「个人资料已保存」「密码修改成功，请使用新密码重新登录」，长标题用 `Truncator(...).chars(24)` 截断后再入库提示。
+
+## 页面布局约定
+
+1. **全宽布局**：`layouts/frontend.html` 的 main / footer 与 navbar 内层均布满视口宽度，仅保留 `px-4 lg:px-6` 边距，不使用 `max-w-*` 居中容器；messages 为 `fixed` 右上角浮层，不占文档流。页面内部按需自控内容宽度（如窄表单 `max-w-xl mx-auto`）。
+2. **前台不放管理型入口**：前台导航与页面只面向普通用户；文件管理、审计日志等管理能力统一由 Django Admin 后台承载。前台 navbar 中间导航仅"首页"，右侧为铃铛消息预览（未读角标 + 最近消息，条目跳个人中心）与用户下拉（个人中心 / 消息通知 / 后台管理（staff 可见）/ 退出登录）。
+3. **个人中心 Tab 扩展**：`apps.accounts/views.py` 的 `PROFILE_TABS` 注册表声明 `{id, label, template}`；业务模块（通知 / 订单 / 审核 / 收藏等）扩展时追加条目并提供模板片段，数据在 `profile_view` 组装，`profile.html` 骨架（左 3 : 右 7 分栏、Alpine 切换、hash 保持）不变。头像更新走 `accounts:avatar` JSON 即时上传端点，页面头像与 navbar 头像通过 `[data-avatar-box]` 约定局部刷新。消息通知无独立前台页面：铃铛面板条目跳 `个人中心?nid=<pk>#tab=notifications`，由服务端"打开即已读"并展开该条；Tab 内展开未读消息经 fetch 调 `notifications:mark_read`（`X-Requested-With: fetch` 返回 JSON），并同步更新 `[data-unread-badge]` 角标。
 
 ## 新增主题步骤
 

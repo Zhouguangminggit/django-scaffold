@@ -1,6 +1,7 @@
 """框架冒烟测试：健康检查、自定义错误页、模板渲染管线。"""
 
 import pytest
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.template.loader import render_to_string
 from django.test import RequestFactory, override_settings
@@ -67,14 +68,19 @@ def test_custom_template_tags_available():
         "errors/404.html",
         request=_make_request(),
     )
-    # base.html 应引入 Tailwind 编译产物路径
-    assert "css/dist/base.css" in html
+    # base.html 应引入当前内核的 Tailwind 编译产物路径（随 FRONTEND_UI 变化，不写死文件名）
+    assert settings.FRONTEND_CSS in html
 
 
 def test_home_page(client):
     resp = client.get("/")
     assert resp.status_code == 200
-    assert "Django Scaffold" in resp.content.decode()
+    html = resp.content.decode()
+    assert "Django Scaffold" in html
+    # 首页只保留站点标识与主入口，业务模块卡片不再出现在首页
+    assert "业务模块" not in html
+    assert 'class="btn btn-primary">立即注册' in html
+    assert "min-h-[60vh] flex-col items-center justify-center" in html
 
 
 @pytest.mark.django_db

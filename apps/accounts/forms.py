@@ -76,11 +76,11 @@ class RegisterForm(UserCreationForm):
 
 
 class ProfileForm(forms.ModelForm):
-    """个人资料编辑：昵称、头像、邮箱、手机号。"""
+    """个人资料编辑：昵称、邮箱、手机号。头像走个人中心即时上传端点，不在此表单内。"""
 
     class Meta:
         model = User
-        fields = ("nickname", "avatar", "email", "phone")
+        fields = ("nickname", "email", "phone")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -20,7 +20,7 @@ from utils.admin_dashboard import dashboard
 
 
 def home(request: HttpRequest):
-    """前台首页（占位，展示基座与后续业务模块入口）。"""
+    """前台首页：仅站点标识与主入口，模块入口由导航栏、个人中心 Tab 与 footer 承载。"""
     return render(request, "home.html")
 
 
@@ -55,7 +55,6 @@ urlpatterns = [
     path("", home, name="home"),
     path("admin/", admin.site.urls),
     path("accounts/", include("apps.accounts.urls")),
-    path("files/", include("apps.files.urls")),
     path("notifications/", include("apps.notifications.urls")),
     path("healthz/", healthz, name="healthz"),
     path("license/", include("apps.licensing.urls")),

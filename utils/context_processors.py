@@ -21,20 +21,23 @@ def site_info(request: HttpRequest) -> dict:
 
 
 def notification_badge(request: HttpRequest) -> dict:
-    """为已登录用户注入未读消息数，供导航栏全局角标使用。
+    """为已登录用户注入未读消息数与最近消息预览，供导航栏铃铛面板全局使用。
 
     延迟导入 notifications，避免通用层与业务模块的循环依赖；
-    未登录或模块未就绪时返回 0。
+    未登录或模块未就绪时返回空值。
     """
     user = getattr(request, "user", None)
     if not user or not user.is_authenticated:
-        return {"UNREAD_MESSAGE_COUNT": 0}
+        return {"UNREAD_MESSAGE_COUNT": 0, "RECENT_MESSAGES": []}
     try:
         from apps.notifications import selectors
 
-        return {"UNREAD_MESSAGE_COUNT": selectors.unread_count(user)}
+        return {
+            "UNREAD_MESSAGE_COUNT": selectors.unread_count(user),
+            "RECENT_MESSAGES": selectors.recent_inbox(user),
+        }
     except Exception:  # noqa: BLE001 - 角标不应影响页面渲染
-        return {"UNREAD_MESSAGE_COUNT": 0}
+        return {"UNREAD_MESSAGE_COUNT": 0, "RECENT_MESSAGES": []}
 
 
 def frontend_ui(request: HttpRequest) -> dict:
@@ -45,4 +48,5 @@ def frontend_ui(request: HttpRequest) -> dict:
         "FRONTEND_CSS": settings.FRONTEND_CSS,
         "FRONTEND_JS": settings.FRONTEND_JS,
         "FRONTEND_TABS_CLASS": settings.FRONTEND_TABS_CLASS,
+        "FRONTEND_ALERT_BASE_CLASS": settings.FRONTEND_ALERT_BASE_CLASS,
     }

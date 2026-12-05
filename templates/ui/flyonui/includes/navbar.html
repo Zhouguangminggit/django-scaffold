@@ -2,7 +2,7 @@
 {# FlyonUI 覆盖版导航栏：下拉使用 flyonui.js（dropdown-toggle/dropdown-menu）， #}
 {# 链接、徽标、登录态与默认层 includes/navbar.html 保持一致。 #}
 <header class="navbar bg-base-100 shadow-sm">
-    <div class="mx-auto flex w-full max-w-6xl items-center gap-2 px-4">
+    <div class="flex w-full items-center gap-2 px-4 lg:px-6">
         {# ---------- 左：logo + 标题 ---------- #}
         <div class="flex-1 items-center gap-2">
             <a href="{% url 'home' %}" class="flex items-center gap-2">
@@ -11,23 +11,54 @@
             </a>
         </div>
 
-        {# ---------- 中：模块导航（后台管理入口仅管理员在右上角下拉框内可见） ---------- #}
+        {# ---------- 中：模块导航（管理型功能不进前台，后台入口仅 staff 在右上角下拉内可见） ---------- #}
         <nav class="hidden items-center gap-1 md:flex">
             <a href="{% url 'home' %}" class="btn btn-ghost btn-sm {% if request.path == '/' %}btn-active{% endif %}">首页</a>
-            {% if user.is_authenticated %}
-                <a href="{% url 'files:list' %}" class="btn btn-ghost btn-sm {% if request.path == '/files/' %}btn-active{% endif %}">文件管理</a>
-            {% endif %}
         </nav>
 
         {# ---------- 右：登录态 ---------- #}
         <div class="flex flex-1 items-center justify-end gap-2">
             {% if user.is_authenticated %}
+                {# 铃铛消息预览：未读角标 + 最近若干条，点击条目进入个人中心「我的通知」Tab #}
+                <div class="dropdown relative inline-flex [--placement:bottom-end]">
+                    <button id="navbar-notify-menu" type="button"
+                            class="dropdown-toggle btn btn-ghost btn-sm relative"
+                            aria-haspopup="menu" aria-expanded="false" aria-label="消息通知">
+                        <svg class="size-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+                        </svg>
+                        {% if UNREAD_MESSAGE_COUNT %}
+                            <span data-unread-badge class="badge badge-error badge-xs absolute -right-1 -top-1">{{ UNREAD_MESSAGE_COUNT }}</span>
+                        {% endif %}
+                    </button>
+                    <ul class="dropdown-menu dropdown-open:opacity-100 hidden min-w-80"
+                        role="menu" aria-orientation="vertical" aria-labelledby="navbar-notify-menu">
+                        <li class="dropdown-title">最新通知</li>
+                        {% for entry in RECENT_MESSAGES %}
+                            <li>
+                                <a class="dropdown-item gap-2" href="{% url 'accounts:profile' %}?nid={{ entry.pk }}#tab=notifications">
+                                    <span class="badge badge-xs shrink-0 {% if entry.is_read %}badge-ghost invisible{% else %}badge-error{% endif %}"></span>
+                                    <span class="flex min-w-0 flex-col">
+                                        <span class="truncate text-sm {% if not entry.is_read %}font-semibold{% endif %}">{{ entry.message.title }}</span>
+                                        <span class="text-xs opacity-60">{{ entry.created_at|datetime_fmt }}</span>
+                                    </span>
+                                </a>
+                            </li>
+                        {% empty %}
+                            <li><span class="dropdown-item text-sm opacity-60">暂无消息</span></li>
+                        {% endfor %}
+                        <li class="border-t border-base-200 pt-1">
+                            <a class="dropdown-item justify-center text-sm" href="{% url 'accounts:profile' %}#tab=notifications">查看全部</a>
+                        </li>
+                    </ul>
+                </div>
+
                 <div class="dropdown relative inline-flex [--placement:bottom-end]">
                     <button id="navbar-user-menu" type="button"
                             class="dropdown-toggle btn btn-ghost btn-sm gap-2 normal-case"
                             aria-haspopup="menu" aria-expanded="false" aria-label="用户菜单">
                         <div class="avatar">
-                            <div class="w-8 rounded-full">
+                            <div data-avatar-box class="w-8 overflow-hidden rounded-full">
                                 {% if user.avatar %}
                                     <img src="{{ user.avatar.url }}" alt="{{ user.display_name }}">
                                 {% else %}
@@ -44,7 +75,7 @@
                         role="menu" aria-orientation="vertical" aria-labelledby="navbar-user-menu">
                         <li><a class="dropdown-item" href="{% url 'accounts:profile' %}">个人中心</a></li>
                         <li>
-                            <a class="dropdown-item justify-between" href="{% url 'notifications:list' %}">
+                            <a class="dropdown-item justify-between" href="{% url 'accounts:profile' %}#tab=notifications">
                                 消息通知
                                 {% if UNREAD_MESSAGE_COUNT %}
                                     <span class="badge badge-error badge-sm">{{ UNREAD_MESSAGE_COUNT }}</span>
@@ -78,7 +109,8 @@
                     role="menu" aria-orientation="vertical" aria-labelledby="navbar-mobile-menu">
                     <li><a class="dropdown-item" href="{% url 'home' %}">首页</a></li>
                     {% if user.is_authenticated %}
-                        <li><a class="dropdown-item" href="{% url 'files:list' %}">文件管理</a></li>
+                        <li><a class="dropdown-item" href="{% url 'accounts:profile' %}">个人中心</a></li>
+                        <li><a class="dropdown-item" href="{% url 'accounts:profile' %}#tab=notifications">消息通知</a></li>
                     {% endif %}
                     {% if user.is_staff %}
                         <li><a class="dropdown-item" href="{% url 'admin:index' %}">后台管理</a></li>

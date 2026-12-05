@@ -4,24 +4,41 @@
 {% block title %}个人中心 · {{ SITE_NAME }}{% endblock %}
 
 {% block content %}
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {# ---------- 左：基本资料展示 ---------- #}
-        <div class="card border border-base-300 bg-base-100 shadow-sm lg:col-span-1">
+    {# 个人中心：全宽 3:7 分栏。左侧头像 + 基础信息（点击头像即时更新）， #}
+    {# 右侧 Tab 面板由 profile_tabs 注册表渲染，业务模块扩展 Tab 见 accounts/views.py PROFILE_TABS。 #}
+    <div x-data="profilePage()" class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(300px,3fr)_7fr]">
+        {# ---------- 左：头像与基础信息（3，滚动时吸顶避免两栏高度差留白） ---------- #}
+        <div class="card border border-base-300 bg-base-100 shadow-sm lg:sticky lg:top-24">
             <div class="card-body items-center text-center">
-                <div class="avatar">
-                    <div class="w-24 rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
-                        {% if user.avatar %}
-                            <img src="{{ user.avatar.url }}" alt="{{ user.display_name }}">
-                        {% else %}
-                            <div class="bg-neutral text-neutral-content flex h-full w-full items-center justify-center rounded-full">
-                                <span class="text-3xl font-bold">{{ user.display_name|slice:":1"|upper }}</span>
+                <form x-ref="avatarForm" method="post" action="{% url 'accounts:avatar' %}"
+                      enctype="multipart/form-data" class="contents">
+                    {% csrf_token %}
+                    <label class="group relative cursor-pointer" :class="avatarBusy && 'cursor-wait'"
+                           title="点击更换头像">
+                        <div class="avatar">
+                            <div data-avatar-box
+                                 class="h-36 w-36 overflow-hidden rounded-full ring ring-primary ring-offset-base-100 ring-offset-2">
+                                {% if user.avatar %}
+                                    <img src="{{ user.avatar.url }}" alt="{{ user.display_name }}">
+                                {% else %}
+                                    <div class="bg-neutral text-neutral-content flex h-full w-full items-center justify-center">
+                                        <span class="text-4xl font-bold">{{ user.display_name|slice:":1"|upper }}</span>
+                                    </div>
+                                {% endif %}
                             </div>
-                        {% endif %}
-                    </div>
-                </div>
-                <h2 class="card-title mt-3">{{ user.display_name }}</h2>
-                <div class="w-full divide-y divide-base-200 pt-2 text-left text-sm">
-                    <div class="flex justify-between py-2"><span class="opacity-60">用户名</span><span>{{ user.username }}</span></div>
+                        </div>
+                        <span class="absolute inset-0 flex items-center justify-center rounded-full bg-black/50 text-sm font-medium text-white opacity-0 transition group-hover:opacity-100">
+                            更换头像
+                        </span>
+                        <input type="file" name="avatar" accept="image/*" class="hidden"
+                               @change="uploadAvatar($event.target.files[0]); $event.target.value = ''">
+                    </label>
+                </form>
+
+                <h2 class="card-title mt-1">{{ user.display_name }}</h2>
+                <p class="text-sm text-base-content/60">@{{ user.username }}</p>
+
+                <div class="w-full divide-y divide-base-200 pt-4 text-left text-sm">
                     <div class="flex justify-between py-2"><span class="opacity-60">邮箱</span><span>{{ user.email|placeholder:"未填写" }}</span></div>
                     <div class="flex justify-between py-2"><span class="opacity-60">手机号</span><span>{{ user.phone|placeholder:"未填写" }}</span></div>
                     <div class="flex justify-between py-2"><span class="opacity-60">注册时间</span><span>{{ user.date_joined|datetime_fmt }}</span></div>
@@ -29,60 +46,93 @@
             </div>
         </div>
 
-        {# ---------- 右：编辑资料 + 修改密码 ---------- #}
-        <div class="space-y-6 lg:col-span-2">
-            {# 编辑资料 #}
-            <div class="card border border-base-300 bg-base-100 shadow-sm">
-                <div class="card-body">
-                    <h3 class="card-title">编辑资料</h3>
-
-                    <form method="post" enctype="multipart/form-data" novalidate
-                          x-data="{ fileName: '' }">
-                        {% csrf_token %}
-                        <input type="hidden" name="form" value="profile">
-
-                        {% include "accounts/_field.html" with field=profile_form.nickname %}
-                        {% include "accounts/_field.html" with field=profile_form.email %}
-                        {% include "accounts/_field.html" with field=profile_form.phone %}
-
-                        <div class="w-full">
-                            <label class="mb-1 block" for="{{ profile_form.avatar.id_for_label }}">{{ profile_form.avatar.label }}</label>
-                            {{ profile_form.avatar }}
-                            {% for error in profile_form.avatar.errors %}
-                                <p class="form-error">{{ error }}</p>
-                            {% endfor %}
-                        </div>
-
-                        <div class="card-actions justify-end pt-4">
-                            <button type="submit" class="btn btn-primary btn-sm">保存资料</button>
-                        </div>
-                    </form>
+        {# ---------- 右：Tab 面板（7，标签等分容器宽度，面板固定最小高度避免切换跳动） ---------- #}
+        <div class="card border border-base-300 bg-base-100 shadow-sm">
+            <div class="card-body gap-4 p-4 sm:p-6">
+                <div role="tablist" class="tabs {{ FRONTEND_TABS_CLASS }} w-full">
+                    {% for tab in profile_tabs %}
+                        <a role="tab" href="javascript:void(0)" class="tab flex-1 justify-center"
+                           :class="activeTab === '{{ tab.id }}' && 'tab-active'"
+                           @click="switchTab('{{ tab.id }}')">{{ tab.label }}</a>
+                    {% endfor %}
                 </div>
-            </div>
-
-            {# 修改密码 #}
-            <div class="card border border-base-300 bg-base-100 shadow-sm">
-                <div class="card-body">
-                    <h3 class="card-title">修改密码</h3>
-
-                    {% if password_form.non_field_errors %}
-                        <div class="alert alert-error text-sm"><span>{{ password_form.non_field_errors.0 }}</span></div>
-                    {% endif %}
-
-                    <form method="post" novalidate>
-                        {% csrf_token %}
-                        <input type="hidden" name="form" value="password">
-
-                        {% include "accounts/_field.html" with field=password_form.old_password %}
-                        {% include "accounts/_field.html" with field=password_form.new_password1 %}
-                        {% include "accounts/_field.html" with field=password_form.new_password2 %}
-
-                        <div class="card-actions justify-end pt-4">
-                            <button type="submit" class="btn btn-primary btn-sm">更新密码</button>
-                        </div>
-                    </form>
-                </div>
+                {% for tab in profile_tabs %}
+                    <div x-show="activeTab === '{{ tab.id }}'" x-cloak class="min-h-[22rem] pt-2">
+                        {% include tab.template %}
+                    </div>
+                {% endfor %}
             </div>
         </div>
     </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        // Tab 状态取自 URL hash（表单提交回跳后保持原 Tab）；头像经 JSON 即时上传，不整页刷新，
+        // 结果统一走全局 Toast（window.showToast）。
+        // 我的通知 Tab 复用 openNid / toggleMessage：展开未读消息时 fetch 标记已读并同步角标。
+        window.profilePage = function () {
+            return {
+                activeTab: (location.hash.match(/^#tab=(\w+)/) || [, "profile"])[1],
+                openNid: "{{ expanded_nid|default_if_none:'' }}",
+                avatarBusy: false,
+                switchTab: function (id) {
+                    this.activeTab = id;
+                    history.replaceState(null, "", "#tab=" + id);
+                },
+                toggleMessage: function (pk, readUrl) {
+                    this.openNid = this.openNid === pk ? "" : pk;
+                    var dot = document.querySelector('[data-unread-dot="' + pk + '"]');
+                    if (this.openNid === pk && dot && !dot.classList.contains("invisible")) {
+                        this.markRead(pk, readUrl, dot);
+                    }
+                },
+                markRead: async function (pk, url, dot) {
+                    try {
+                        var token = document.querySelector("[name=csrfmiddlewaretoken]").value;
+                        var resp = await fetch(url, {
+                            method: "POST",
+                            headers: { "X-CSRFToken": token, "X-Requested-With": "fetch" },
+                        });
+                        if (!resp.ok) return;
+                        dot.classList.remove("badge-error", "invisible");
+                        dot.classList.add("badge-ghost");
+                        var badge = document.querySelector("[data-unread-badge]");
+                        if (badge) {
+                            var left = parseInt(badge.textContent, 10) - 1;
+                            if (left > 0) badge.textContent = left;
+                            else badge.remove();
+                        }
+                    } catch (err) {
+                        // 已读状态以服务端为准，下次刷新页面自然恢复；失败仅提示不打断浏览
+                        window.showToast("标记已读失败，请稍后重试", "error");
+                    }
+                },
+                uploadAvatar: async function (file) {
+                    if (!file || this.avatarBusy) return;
+                    this.avatarBusy = true;
+                    try {
+                        var body = new FormData();
+                        body.append("avatar", file);
+                        var token = this.$refs.avatarForm.elements.csrfmiddlewaretoken.value;
+                        var resp = await fetch(this.$refs.avatarForm.action, {
+                            method: "POST",
+                            body: body,
+                            headers: { "X-CSRFToken": token },
+                        });
+                        var data = await resp.json();
+                        if (!resp.ok || !data.ok) throw new Error(data.message || "上传失败");
+                        document.querySelectorAll("[data-avatar-box]").forEach(function (box) {
+                            box.innerHTML = '<img src="' + data.avatar_url + "?t=" + Date.now() + '" alt="头像">';
+                        });
+                        window.showToast("头像已更新，顶部导航栏同步生效", "success");
+                    } catch (err) {
+                        window.showToast(err.message || "头像上传失败，请稍后重试", "error");
+                    } finally {
+                        this.avatarBusy = false;
+                    }
+                },
+            };
+        };
+    </script>
 {% endblock %}

@@ -7,14 +7,14 @@
             {% include "includes/navbar.html" %}
         </div>
 
-        <div class="mx-auto w-full max-w-6xl px-4">
-            {% include "includes/messages.html" %}
-        </div>
-
-        <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+        {# 前台全宽布局：内容布满视口宽度，仅保留小边距；不再使用 max-w 居中容器 #}
+        <main class="w-full flex-1 px-4 py-8 lg:px-6">
             {% block content %}{% endblock %}
         </main>
 
         {% block footer %}{% include "includes/footer.html" %}{% endblock %}
+
+        {# 全局消息提示：固定居中浮层，脱离文档流，不参与页面宽度布局 #}
+        {% include "includes/messages.html" %}
     </div>
 {% endblock %}

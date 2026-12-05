@@ -25,3 +25,8 @@ def get_for_user(user, pk: int) -> MessageRecipient | None:
 def unread_count(user) -> int:
     """用户未读消息数。"""
     return MessageRecipient.objects.filter(user=user, is_read=False, deleted=False).count()
+
+
+def recent_inbox(user, limit: int = 5) -> list[MessageRecipient]:
+    """导航栏铃铛预览面板使用的最近若干条收件记录。"""
+    return list(inbox(user)[:limit])

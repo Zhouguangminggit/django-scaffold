@@ -4,6 +4,11 @@
  */
 
 @layer base {
+    /* Alpine 接管前隐藏其控制的内容区，避免个人中心 Tab 首屏全部闪现 */
+    [x-cloak] {
+        display: none !important;
+    }
+
     /* 裸表单控件兜底样式：Django 默认渲染且未加组件类的 input/textarea/select */
     input[type="text"],
     input[type="email"],
@@ -26,5 +31,38 @@
     /* 表单字段错误提示（按钮、卡片等组件类统一使用当前内核的语义组件类） */
     .form-error {
         @apply mt-1 text-sm text-error;
+    }
+
+    /* 全局消息提示进出动画：右上角浮层自右侧滑入、渐隐向右退出；
+     * 只声明动画，布局与配色由内核 alert 语义类 + 工具类承担，保证两套内核形态一致，
+     * 淡出结束后再由 common.js 移除节点。 */
+    .toast-card {
+        animation: toast-in 0.25s ease-out;
+    }
+
+    .toast-card.is-leaving {
+        animation: toast-out 0.3s ease-in forwards;
+    }
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateX(1.25rem);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes toast-out {
+    from {
+        opacity: 1;
+        transform: none;
+    }
+    to {
+        opacity: 0;
+        transform: translateX(1.25rem);
     }
 }
