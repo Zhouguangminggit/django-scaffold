@@ -107,6 +107,41 @@ def test_simpleui_theme_settings_content():
     assert settings_map["SIMPLEUI_HOME_TITLE"] == "首页"
     # 净化项：关闭分析上报
     assert settings_map["SIMPLEUI_ANALYSIS"] is False
+    # 自定义菜单：完全替换系统默认菜单
+    config = settings_map["SIMPLEUI_CONFIG"]
+    assert config["system_keep"] is False
+    assert config["menus"], "simpleui 自定义菜单非空"
+
+
+def test_unfold_sidebar_menu_order_matches_definition():
+    """unfold 导航按统一菜单定义渲染，分组顺序与 simpleui 一致。"""
+    from utils.admin_theme import _ADMIN_MENU_DEFINITION
+
+    settings_map = build_theme_settings("unfold", site_name="测试")
+    items = settings_map["UNFOLD"]["SIDEBAR"]["navigation"][0]["items"]
+    expected_titles = [
+        model["title"] for group in _ADMIN_MENU_DEFINITION for model in group["models"]
+    ]
+    assert [item["title"] for item in items] == expected_titles
+
+
+def test_simpleui_menus_follow_config_switch():
+    """菜单显隐受 ADMIN_MENU_SHOW_* 开关控制：关闭 celery / seedkit 后分组消失。"""
+    menu_settings = {
+        "ADMIN_MENU_SHOW_ACCOUNTS": True,
+        "ADMIN_MENU_SHOW_FILES": True,
+        "ADMIN_MENU_SHOW_NOTIFICATIONS": True,
+        "ADMIN_MENU_SHOW_AUDIT": True,
+        "ADMIN_MENU_SHOW_CELERY": False,
+        "ADMIN_MENU_SHOW_SEEDKIT": False,
+    }
+    settings_map = build_theme_settings("simpleui", site_name="测试", menu_settings=menu_settings)
+    names = [group["name"] for group in settings_map["SIMPLEUI_CONFIG"]["menus"]]
+    assert "周期任务" not in names
+    assert "异步任务结果" not in names
+    assert "数据初始化" not in names
+    assert names[0] == "用户账户"  # 业务模块在前
+    assert names == ["用户账户", "文件管理", "消息通知", "操作日志"]
 
 
 def test_admin_index_reverses_and_login_page_loads(client):

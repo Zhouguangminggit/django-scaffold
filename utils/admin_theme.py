@@ -66,74 +66,190 @@ def check_admin_theme_dependency(admin_ui: str) -> None:
         )
 
 
-# ----------------------------- Unfold 配置 -----------------------------
-def _unfold_sidebar_navigation() -> list[dict[str, Any]]:
-    """按现有业务模块分组的侧边栏导航。
+# ----------------------------- 统一菜单定义 -----------------------------
+# 业务菜单的唯一数据源：unfold / simpleui 两侧都从这里渲染，保证两个主题下
+# 菜单分组顺序、入口一致。每个分组声明一个 settings 开关名，build 时按开关过滤。
+#
+# - unfold_icon：unfold 侧边栏 material icon 名；
+# - simpleui_icon：simpleui Font Awesome 类名；
+# - models：分组下的模型入口，reverse 目标为对应 admin changelist。
+_ADMIN_MENU_DEFINITION: list[dict[str, Any]] = [
+    {
+        "key": "accounts",
+        "title": "用户账户",
+        "unfold_icon": "people",
+        "simpleui_icon": "fas fa-user",
+        "setting": "ADMIN_MENU_SHOW_ACCOUNTS",
+        "models": [
+            {
+                "title": "用户管理",
+                "unfold_icon": "people",
+                "simpleui_icon": "fas fa-user-check",
+                "url_name": "admin:accounts_user_changelist",
+            },
+        ],
+    },
+    {
+        "key": "files",
+        "title": "文件管理",
+        "unfold_icon": "folder",
+        "simpleui_icon": "fas fa-folder-open",
+        "setting": "ADMIN_MENU_SHOW_FILES",
+        "models": [
+            {
+                "title": "文件列表",
+                "unfold_icon": "folder",
+                "simpleui_icon": "fas fa-file-alt",
+                "url_name": "admin:files_fileentry_changelist",
+            },
+        ],
+    },
+    {
+        "key": "notifications",
+        "title": "消息通知",
+        "unfold_icon": "notifications",
+        "simpleui_icon": "fas fa-bell",
+        "setting": "ADMIN_MENU_SHOW_NOTIFICATIONS",
+        "models": [
+            {
+                "title": "消息",
+                "unfold_icon": "notifications",
+                "simpleui_icon": "fas fa-envelope",
+                "url_name": "admin:notifications_message_changelist",
+            },
+            {
+                "title": "收件记录",
+                "unfold_icon": "mark_email_read",
+                "simpleui_icon": "fas fa-inbox",
+                "url_name": "admin:notifications_messagerecipient_changelist",
+            },
+        ],
+    },
+    {
+        "key": "audit",
+        "title": "操作日志",
+        "unfold_icon": "receipt_long",
+        "simpleui_icon": "fas fa-clipboard-list",
+        "setting": "ADMIN_MENU_SHOW_AUDIT",
+        "models": [
+            {
+                "title": "操作日志",
+                "unfold_icon": "receipt_long",
+                "simpleui_icon": "fas fa-list",
+                "url_name": "admin:audit_operationlog_changelist",
+            },
+        ],
+    },
+    {
+        "key": "celery_beat",
+        "title": "周期任务",
+        "unfold_icon": "event",
+        "simpleui_icon": "fas fa-clock",
+        "setting": "ADMIN_MENU_SHOW_CELERY",
+        "models": [
+            {
+                "title": "定时任务",
+                "unfold_icon": "event",
+                "simpleui_icon": "fas fa-calendar-check",
+                "url_name": "admin:django_celery_beat_periodictask_changelist",
+            },
+        ],
+    },
+    {
+        "key": "celery_results",
+        "title": "异步任务结果",
+        "unfold_icon": "task",
+        "simpleui_icon": "fas fa-clipboard-check",
+        "setting": "ADMIN_MENU_SHOW_CELERY",
+        "models": [
+            {
+                "title": "任务结果",
+                "unfold_icon": "task",
+                "simpleui_icon": "fas fa-list-check",
+                "url_name": "admin:django_celery_results_taskresult_changelist",
+            },
+            {
+                "title": "任务组结果",
+                "unfold_icon": "layers",
+                "simpleui_icon": "fas fa-layer-group",
+                "url_name": "admin:django_celery_results_groupresult_changelist",
+            },
+        ],
+    },
+    {
+        "key": "seedkit",
+        "title": "数据初始化",
+        "unfold_icon": "database",
+        "simpleui_icon": "fas fa-database",
+        "setting": "ADMIN_MENU_SHOW_SEEDKIT",
+        "models": [
+            {
+                "title": "初始化记录",
+                "unfold_icon": "database",
+                "simpleui_icon": "fas fa-play-circle",
+                "url_name": "admin:seedkit_seedrun_changelist",
+            },
+            {
+                "title": "初始化日志",
+                "unfold_icon": "notes",
+                "simpleui_icon": "fas fa-file-alt",
+                "url_name": "admin:seedkit_seedrunlog_changelist",
+            },
+        ],
+    },
+]
 
-    每项 permission 直接传可调用对象（配置为 Python dict，无需序列化），
-    由 unfold 在渲染时以 request 调用，实现按权限过滤菜单。
+
+def _menu_groups_visible(menu_settings: dict[str, bool]) -> list[dict[str, Any]]:
+    """按 settings 开关过滤可见分组；未声明开关的分组默认显示。"""
+    return [group for group in _ADMIN_MENU_DEFINITION if menu_settings.get(group["setting"], True)]
+
+
+def _unfold_sidebar_navigation(
+    menu_settings: dict[str, bool] | None = None,
+) -> list[dict[str, Any]]:
+    """unfold 侧边栏导航：按统一菜单定义渲染，受配置开关控制显隐。
+
+    unfold 的分组结构为 ``{"items": [...]}``；每个模型项直接平铺为可点击入口。
     """
-
-    def _has_perm(perm: str):
-        def _check(request: HttpRequest) -> bool:
-            user = getattr(request, "user", None)
-            return bool(user and user.is_authenticated and user.has_perm(perm))
-
-        return _check
-
+    groups = _menu_groups_visible(menu_settings or {})
     return [
         {
             "items": [
                 {
-                    "title": "用户管理",
-                    "icon": "people",
-                    "link": reverse_lazy("admin:accounts_user_changelist"),
-                    "permission": _has_perm("accounts.view_user"),
-                },
+                    "title": model["title"],
+                    "icon": model["unfold_icon"],
+                    "link": reverse_lazy(model["url_name"]),
+                }
+                for group in groups
+                for model in group["models"]
+            ]
+        }
+    ]
+
+
+def _simpleui_menus(menu_settings: dict[str, bool] | None = None) -> list[dict[str, Any]]:
+    """simpleui 自定义菜单：按统一菜单定义渲染分组 + models 入口。
+
+    - ``system_keep: False`` 时 simpleui 用此列表完全替换系统默认菜单，
+      因此分组顺序即最终菜单顺序（业务模块在前、异步结果在后）；
+    - 每组 models 带 breadcrumbs 所需字段，渲染由 simpleui 自动补齐。
+    """
+    groups = _menu_groups_visible(menu_settings or {})
+    return [
+        {
+            "name": group["title"],
+            "icon": group["simpleui_icon"],
+            "models": [
                 {
-                    "title": "文件管理",
-                    "icon": "folder",
-                    "link": reverse_lazy("admin:files_fileentry_changelist"),
-                    "permission": _has_perm("files.view_fileentry"),
-                },
-                {
-                    "title": "操作日志",
-                    "icon": "receipt_long",
-                    "link": reverse_lazy("admin:audit_operationlog_changelist"),
-                    "permission": _has_perm("audit.view_operationlog"),
-                },
-                {
-                    "title": "消息通知",
-                    "icon": "notifications",
-                    "link": reverse_lazy("admin:notifications_message_changelist"),
-                    "permission": _has_perm("notifications.view_message"),
-                },
-                {
-                    "title": "定时任务",
-                    "icon": "event",
-                    "link": reverse_lazy("admin:django_celery_beat_periodictask_changelist"),
-                    "permission": _has_perm("django_celery_beat.view_periodictask"),
-                },
-                {
-                    "title": "任务结果",
-                    "icon": "task",
-                    "link": reverse_lazy("admin:django_celery_results_taskresult_changelist"),
-                    "permission": _has_perm("django_celery_results.view_taskresult"),
-                },
-                {
-                    "title": "任务组结果",
-                    "icon": "layers",
-                    "link": reverse_lazy("admin:django_celery_results_groupresult_changelist"),
-                    "permission": _has_perm("django_celery_results.view_groupresult"),
-                },
-                {
-                    "title": "数据初始化",
-                    "icon": "database",
-                    "link": reverse_lazy("admin:seedkit_seedrun_changelist"),
-                    "permission": _has_perm("seedkit.view_seedrun"),
-                },
+                    "name": model["title"],
+                    "icon": model["simpleui_icon"],
+                    "url": reverse_lazy(model["url_name"]),
+                }
+                for model in group["models"]
             ],
-        },
+        }
+        for group in groups
     ]
 
 
@@ -153,7 +269,12 @@ def environment_callback(request: HttpRequest) -> str:
     )
 
 
-def _build_unfold_settings(*, site_name: str, debug: bool) -> dict[str, Any]:
+def _build_unfold_settings(
+    *,
+    site_name: str,
+    debug: bool,
+    menu_settings: dict[str, bool] | None = None,
+) -> dict[str, Any]:
     """构造 Unfold 配置，保留主题的标题和图标布局。"""
     config: dict[str, Any] = {
         # ---- 站点品牌 ----
@@ -172,7 +293,7 @@ def _build_unfold_settings(*, site_name: str, debug: bool) -> dict[str, Any]:
         "SIDEBAR": {
             "show_search": True,
             "show_all_applications": True,
-            "navigation": _unfold_sidebar_navigation(),
+            "navigation": _unfold_sidebar_navigation(menu_settings),
         },
         # ---- 登录页 ----
         "LOGIN": {
@@ -193,10 +314,12 @@ def _build_unfold_settings(*, site_name: str, debug: bool) -> dict[str, Any]:
 
 
 # ----------------------------- SimpleUI 配置 -----------------------------
-def _build_simpleui_settings() -> dict[str, Any]:
-    """构造 SIMPLEUI_* 平铺配置（基础配置 + 净化项）。
+def _build_simpleui_settings(menu_settings: dict[str, bool] | None = None) -> dict[str, Any]:
+    """构造 SIMPLEUI_* 平铺配置（基础配置 + 自定义菜单 + 净化项）。
 
     说明：当前 simpleui 版本已内置本地静态资源（无 CDN 依赖），无需 SIMPLEUI_STATIC_OFFLINE。
+    ``SIMPLEUI_CONFIG`` 用自定义菜单完全替换系统默认菜单（``system_keep: False``），
+    分组顺序由 ``_ADMIN_MENU_DEFINITION`` 决定，显隐受 menu_settings 开关控制。
     """
     settings_map: dict[str, Any] = {
         # ---- 基础配置 ----
@@ -213,6 +336,11 @@ def _build_simpleui_settings() -> dict[str, Any]:
             "Task results": "fas fa-list-check",
             "Group results": "fas fa-layer-group",
         },
+        # ---- 自定义菜单：完全替换系统默认菜单，按统一菜单定义渲染 ----
+        "SIMPLEUI_CONFIG": {
+            "system_keep": False,
+            "menus": _simpleui_menus(menu_settings),
+        },
         # ---- 净化项：关闭上报分析与登录页粒子动画 ----
         "SIMPLEUI_ANALYSIS": False,
         "SIMPLEUI_LOGIN_PARTICLES": False,
@@ -228,12 +356,19 @@ def build_theme_settings(
     *,
     site_name: str,
     debug: bool = False,
+    menu_settings: dict[str, bool] | None = None,
 ) -> dict[str, Any]:
     """按当前主题返回需合并进全局 settings 的配置 dict。"""
     ui = validate_admin_ui(admin_ui)
     if ui == "unfold":
-        return {"UNFOLD": _build_unfold_settings(site_name=site_name, debug=debug)}
-    return _build_simpleui_settings()
+        return {
+            "UNFOLD": _build_unfold_settings(
+                site_name=site_name,
+                debug=debug,
+                menu_settings=menu_settings,
+            )
+        }
+    return _build_simpleui_settings(menu_settings)
 
 
 # ----------------------------- 兼容基类（延迟解析） -----------------------------

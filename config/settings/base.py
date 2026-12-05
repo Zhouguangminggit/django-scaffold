@@ -217,16 +217,36 @@ PIXABAY_API_KEY = env("PIXABAY_API_KEY", default="")
 SEEDKIT_CONFIG = BASE_DIR / env("SEEDKIT_CONFIG", default="seeds/seed_data.yml")
 SEEDKIT_CACHE_DIR = BASE_DIR / env("SEEDKIT_CACHE_DIR", default="media/seed_cache")
 
+# ----------------------------- 后台菜单显隐开关 -----------------------------
+# 控制后台侧边栏各业务分组是否显示（unfold / simpleui 两侧共用）。
+# 默认全部显示；不需要某模块时在 .env 置为 false，菜单同步隐藏（无需改代码）。
+ADMIN_MENU_SHOW_ACCOUNTS = env.bool("ADMIN_MENU_SHOW_ACCOUNTS", default=True)
+ADMIN_MENU_SHOW_FILES = env.bool("ADMIN_MENU_SHOW_FILES", default=True)
+ADMIN_MENU_SHOW_NOTIFICATIONS = env.bool("ADMIN_MENU_SHOW_NOTIFICATIONS", default=False)
+ADMIN_MENU_SHOW_AUDIT = env.bool("ADMIN_MENU_SHOW_AUDIT", default=False)
+ADMIN_MENU_SHOW_CELERY = env.bool("ADMIN_MENU_SHOW_CELERY", default=False)
+ADMIN_MENU_SHOW_SEEDKIT = env.bool("ADMIN_MENU_SHOW_SEEDKIT", default=False)
+
+_ADMIN_MENU_SETTINGS = {
+    "ADMIN_MENU_SHOW_ACCOUNTS": ADMIN_MENU_SHOW_ACCOUNTS,
+    "ADMIN_MENU_SHOW_FILES": ADMIN_MENU_SHOW_FILES,
+    "ADMIN_MENU_SHOW_NOTIFICATIONS": ADMIN_MENU_SHOW_NOTIFICATIONS,
+    "ADMIN_MENU_SHOW_AUDIT": ADMIN_MENU_SHOW_AUDIT,
+    "ADMIN_MENU_SHOW_CELERY": ADMIN_MENU_SHOW_CELERY,
+    "ADMIN_MENU_SHOW_SEEDKIT": ADMIN_MENU_SHOW_SEEDKIT,
+}
+
 # ----------------------------- 后台主题全局配置 -----------------------------
 # 依据 ADMIN_UI 合并对应主题的完整配置：
 # - unfold：注入 UNFOLD dict（品牌 / 侧边栏导航 / 顶部栏开关 / 颜色主题 / 登录页）；
-# - simpleui：注入 SIMPLEUI_* 平铺键（基础配置 + 关闭分析上报等净化项）。
+# - simpleui：注入 SIMPLEUI_* 平铺键（基础配置 + 自定义菜单 + 关闭分析上报等净化项）。
 # 具体键值定义见 utils/admin_theme.py，站点品牌联动 SITE_NAME / SITE_LOGO。
 globals().update(
     build_theme_settings(
         ADMIN_UI,
         site_name=SITE_NAME,
         debug=DEBUG,
+        menu_settings=_ADMIN_MENU_SETTINGS,
     )
 )
 
