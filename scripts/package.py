@@ -209,7 +209,8 @@ def validate_license_config(env_local: Path) -> tuple[str, tuple[bool, str, str,
         except (ValueError, TypeError, AttributeError):
             raise ValueError("启用授权时必须配置产品 ID、授权地址和 Ed25519 公钥") from None
     env_content = re.sub(
-        r"^[ \t]*(?:export\s+)?(?:LICENSE_|PRODUCT_LICENSE_)\w*[ \t]*=.*(?:\n|$)",
+        r"^(?:[ \t]*#[^\n]*\n)*"
+        r"[ \t]*(?:export[ \t]+)?(?:LICENSE_|PRODUCT_LICENSE_)\w*[ \t]*=.*(?:\n|$)",
         "",
         env_content,
         flags=re.MULTILINE,

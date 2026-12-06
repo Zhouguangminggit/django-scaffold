@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import platform
 import re
 import shutil
@@ -31,6 +32,12 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 IS_WINDOWS = platform.system() == "Windows"
 MIN_NODE_MAJOR = 22
+FRONTEND_ASSETS = (
+    "static/css/dist/base.css",
+    "static/css/dist/flyonui.css",
+    "static/js/dist/flyonui.js",
+    "static/js/dist/echarts.min.js",
+)
 # uv sync 创建的虚拟环境 Python 路径（确保 manage.py 使用带依赖的解释器）
 VENV_PYTHON = str(PROJECT_ROOT / (".venv/Scripts/python.exe" if IS_WINDOWS else ".venv/bin/python"))
 
@@ -42,6 +49,7 @@ def parse_args() -> argparse.Namespace:
     """解析命令行参数"""
     parser = argparse.ArgumentParser(description="一键启动项目（跨平台）")
     parser.add_argument("--skip-css", action="store_true", help="跳过前端 CSS 构建（无需 Node.js）")
+    parser.add_argument("--setup", action="store_true", help="重新安装依赖、构建资源并执行迁移")
     parser.add_argument("--simpleui", action="store_true", help="安装 SimpleUI 可选依赖")
     parser.add_argument("--no-admin", action="store_true", help="跳过超级用户创建")
     parser.add_argument("--port", type=int, default=8000, help="开发服务器端口（默认 8000）")
@@ -144,7 +152,7 @@ def check_frontend_prerequisites() -> None:
 # ── 各步骤实现 ────────────────────────────────────────────────────────────────
 
 
-def check_prerequisites(*, skip_css: bool = False) -> None:
+def check_prerequisites() -> None:
     """检查必要的环境依赖"""
     step("检查环境")
 
@@ -179,9 +187,6 @@ def check_prerequisites(*, skip_css: bool = False) -> None:
         else:
             print("  ⚠️  .env.local 也不存在，将使用 Django 默认配置")
 
-    if not skip_css:
-        check_frontend_prerequisites()
-
 
 def install_python_deps(simpleui: bool) -> None:
     """安装 Python 依赖，可按需启用 SimpleUI。"""
@@ -193,6 +198,15 @@ def install_python_deps(simpleui: bool) -> None:
     print("  ✅ Python 依赖安装完成")
 
 
+def missing_frontend_assets() -> list[str]:
+    missing = []
+    for asset in FRONTEND_ASSETS:
+        output = PROJECT_ROOT / asset
+        if not output.is_file() or output.stat().st_size == 0:
+            missing.append(asset)
+    return missing
+
+
 def build_css() -> None:
     """安装前端依赖并构建 CSS"""
     step("构建前端 CSS")
@@ -202,16 +216,10 @@ def build_css() -> None:
 
     build_cmd = "build:win" if IS_WINDOWS else "build"
     run_cmd(["npm", "run", build_cmd])
-    for asset in (
-        "static/css/dist/base.css",
-        "static/css/dist/flyonui.css",
-        "static/js/dist/flyonui.js",
-        "static/js/dist/echarts.min.js",
-    ):
-        output = PROJECT_ROOT / asset
-        if not output.is_file() or output.stat().st_size == 0:
-            print(f"  ❌ 缺少有效构建产物：{asset}，请重试 npm run {build_cmd}")
-            sys.exit(1)
+    missing = missing_frontend_assets()
+    if missing:
+        print(f"  ❌ 缺少有效构建产物：{', '.join(missing)}，请重试 npm run {build_cmd}")
+        sys.exit(1)
     print("  ✅ daisyUI、FlyonUI 与后台静态资源构建完成")
 
 
@@ -270,6 +278,49 @@ def _read_site_name() -> str:
     return "项目"
 
 
+def prepare_project(args: argparse.Namespace) -> None:
+    """已完成初始化的默认本地环境可直接启动。"""
+    marker = PROJECT_ROOT / ".venv" / ".startup-ready"
+    setup_options = f"simpleui={args.simpleui}\nno_admin={args.no_admin}\n"
+    local_settings = os.environ.get("DJANGO_SETTINGS_MODULE", "config.settings.dev")
+    setup_inputs = ("uv.lock", "pyproject.toml")
+    prepared = (
+        not args.setup
+        and local_settings == "config.settings.dev"
+        and marker.is_file()
+        and Path(VENV_PYTHON).is_file()
+        and (PROJECT_ROOT / ".env").is_file()
+        and (PROJECT_ROOT / "db.sqlite3").is_file()
+        and marker.read_text(encoding="utf-8") == setup_options
+        and all(
+            (PROJECT_ROOT / source).stat().st_mtime_ns <= marker.stat().st_mtime_ns
+            for source in setup_inputs
+        )
+    )
+    build_frontend = not args.skip_css and (args.setup or missing_frontend_assets())
+    if build_frontend:
+        check_frontend_prerequisites()
+    if prepared:
+        print("  ℹ️  本地初始化已完成")
+    else:
+        marker.unlink(missing_ok=True)
+        check_prerequisites()
+        install_python_deps(args.simpleui)
+
+    if build_frontend:
+        build_css()
+    elif args.skip_css:
+        print("  ℹ️  跳过前端构建（--skip-css）")
+    else:
+        print("  ℹ️  使用已构建的前端静态资源")
+
+    if not prepared:
+        run_migrations()
+        init_data(no_admin=args.no_admin)
+        if local_settings == "config.settings.dev":
+            marker.write_text(setup_options, encoding="utf-8")
+
+
 def main() -> None:
     site_name = _read_site_name()
     title = f"{site_name} 一键启动工具"
@@ -284,16 +335,7 @@ def main() -> None:
     args = parse_args()
 
     try:
-        check_prerequisites(skip_css=args.skip_css)
-        install_python_deps(args.simpleui)
-
-        if not args.skip_css:
-            build_css()
-        else:
-            print("\n  ℹ️  跳过 CSS 构建（--skip-css）")
-
-        run_migrations()
-        init_data(no_admin=args.no_admin)
+        prepare_project(args)
         start_server(host=args.host, port=args.port)
 
     except KeyboardInterrupt:

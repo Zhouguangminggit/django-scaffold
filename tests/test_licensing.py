@@ -145,9 +145,10 @@ def test_package_injects_license_policy(tmp_path, monkeypatch, enabled):
     )
     public_keys = json.dumps({"v1": public_key})
     env_local = (
-        f"DEBUG=False\nFRONTEND_UI=flyonui\nFRONTEND_THEME=soft\nLICENSE_ENABLED={enabled}\n"
+        f"DEBUG=False\n# 前台主题\nFRONTEND_UI=flyonui\nFRONTEND_THEME=soft\n"
+        f"# 产品授权\n# 公钥格式说明\nLICENSE_ENABLED={enabled}\n"
         f"export LICENSE_PRODUCT_ID=12\nLICENSE_SERVER_URL=https://example.test\n"
-        f"LICENSE_PUBLIC_KEYS='{public_keys}'\nLICENSE_BYPASS=False\n"
+        f"LICENSE_PUBLIC_KEYS='{public_keys}'\n# 仅体验服务器环境变量使用\nLICENSE_BYPASS=False\n"
     )
     (root / ".env.local").write_text(env_local)
     (root / "config/settings").mkdir(parents=True)
@@ -165,8 +166,8 @@ def test_package_injects_license_policy(tmp_path, monkeypatch, enabled):
     with zipfile.ZipFile(archive) as bundle:
         names = bundle.namelist()
         assert all(name.startswith(f"{archive.stem}/") for name in names)
-        assert bundle.read(f"{archive.stem}/.env") == (
-            b"DEBUG=False\nFRONTEND_UI=flyonui\nFRONTEND_THEME=soft\n"
+        assert bundle.read(f"{archive.stem}/.env").decode() == (
+            "DEBUG=False\n# 前台主题\nFRONTEND_UI=flyonui\nFRONTEND_THEME=soft\n"
         )
         assert not any(".license/" in name for name in names)
         assert f"{archive.stem}/AGENTS.md" not in names

@@ -1,3 +1,4 @@
+from argparse import Namespace
 from subprocess import CompletedProcess
 from unittest.mock import Mock
 
@@ -46,4 +47,59 @@ def test_startup_checks_both_kernels_and_javascript(tmp_path, monkeypatch, windo
     assert [call.args[0] for call in run.call_args_list] == [
         ["npm", "ci", "--include=dev"],
         ["npm", "run", command],
+    ]
+
+
+def test_repeat_startup_reuses_setup_and_repairs_missing_assets(tmp_path, monkeypatch):
+    venv_python = tmp_path / ".venv/bin/python"
+    venv_python.parent.mkdir(parents=True)
+    venv_python.touch()
+    for filename in (".env", "db.sqlite3", "uv.lock", "pyproject.toml"):
+        (tmp_path / filename).touch()
+
+    monkeypatch.delenv("DJANGO_SETTINGS_MODULE", raising=False)
+    monkeypatch.setattr(startup, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(startup, "VENV_PYTHON", str(venv_python))
+    steps = Mock()
+    for name in (
+        "check_prerequisites",
+        "check_frontend_prerequisites",
+        "install_python_deps",
+        "build_css",
+        "run_migrations",
+        "init_data",
+        "start_server",
+    ):
+        monkeypatch.setattr(startup, name, getattr(steps, name))
+    args = Namespace(
+        setup=False, skip_css=False, simpleui=False, no_admin=False, host="127.0.0.1", port=8000
+    )
+    monkeypatch.setattr(startup, "parse_args", lambda: args)
+
+    startup.main()
+    assert [call[0] for call in steps.mock_calls] == [
+        "check_frontend_prerequisites",
+        "check_prerequisites",
+        "install_python_deps",
+        "build_css",
+        "run_migrations",
+        "init_data",
+        "start_server",
+    ]
+    for asset in startup.FRONTEND_ASSETS:
+        path = tmp_path / asset
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("built")
+
+    steps.reset_mock()
+    startup.main()
+    assert [call[0] for call in steps.mock_calls] == ["start_server"]
+
+    (tmp_path / startup.FRONTEND_ASSETS[0]).write_text("")
+    steps.reset_mock()
+    startup.main()
+    assert [call[0] for call in steps.mock_calls] == [
+        "check_frontend_prerequisites",
+        "build_css",
+        "start_server",
     ]
