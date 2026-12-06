@@ -211,6 +211,7 @@ def _unfold_sidebar_navigation(
     """unfold 侧边栏导航：按统一菜单定义渲染，受配置开关控制显隐。
 
     unfold 的分组结构为 ``{"items": [...]}``；每个模型项直接平铺为可点击入口。
+    unfold 使用自带的站点首页（``/admin/``），不额外注入统计入口。
     """
     groups = _menu_groups_visible(menu_settings or {})
     return [
@@ -233,7 +234,8 @@ def _simpleui_menus(menu_settings: dict[str, bool] | None = None) -> list[dict[s
 
     - ``system_keep: False`` 时 simpleui 用此列表完全替换系统默认菜单，
       因此分组顺序即最终菜单顺序（业务模块在前、异步结果在后）；
-    - 每组 models 带 breadcrumbs 所需字段，渲染由 simpleui 自动补齐。
+    - 「首页」统计页由 simpleui 自带首页 tab（``SIMPLEUI_HOME_PAGE``）承载，
+      不在这里重复注入菜单项。
     """
     groups = _menu_groups_visible(menu_settings or {})
     return [
@@ -296,9 +298,10 @@ def _build_unfold_settings(
             "navigation": _unfold_sidebar_navigation(menu_settings),
         },
         # ---- 登录页 ----
+        # redirect_after 指向 unfold 自带的站点首页（/admin/），保留默认 app 列表视图
         "LOGIN": {
             "image": None,
-            "redirect_after": "/",
+            "redirect_after": reverse_lazy("admin:index"),
         },
         # 允许深色/浅色主题切换
         "THEME_LOCK": False,

@@ -19,6 +19,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from django.conf import settings
+from loguru import logger
 
 if os.name == "nt":
     import msvcrt
@@ -28,6 +29,7 @@ else:
 
 _LOCK = threading.RLock()
 _DENIED = {"INVALID_LICENSE", "DEVICE_LIMIT", "DISABLED", "NOT_BOUND"}
+_TRANSIENT = {"TEMPORARY_UNAVAILABLE", "UPSTREAM_UNAVAILABLE"}
 
 
 class LicenseError(Exception):
@@ -205,6 +207,9 @@ def request_server(action, code, product, device):
         status = result["code"]
         if status in _DENIED:
             raise LicenseError(status)
+        if status == "TEMPORARY_UNAVAILABLE":
+            logger.warning("授权中心返回服务不可用（操作：{}，HTTP 200）", action)
+            raise LicenseError("UPSTREAM_UNAVAILABLE")
         if status != "OK":
             raise LicenseError("TEMPORARY_UNAVAILABLE")
         return result["lease"]
@@ -264,9 +269,9 @@ def check_license():
                         data["blocked"] = exc.code
                         write_cache(data)
                         raise
-                    if data.get("blocked") and exc.code == "TEMPORARY_UNAVAILABLE":
+                    if data.get("blocked") and exc.code in _TRANSIENT:
                         raise LicenseError(data["blocked"]) from None
-                    if exc.code != "TEMPORARY_UNAVAILABLE" or not valid or clock_error:
+                    if exc.code not in _TRANSIENT or not valid or clock_error:
                         raise LicenseError(
                             "CLOCK_ERROR" if clock_error else ("EXPIRED" if not valid else exc.code)
                         ) from None

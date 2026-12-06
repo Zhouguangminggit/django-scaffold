@@ -179,7 +179,8 @@ def test_package_injects_license_policy(tmp_path, monkeypatch, enabled):
     assert get_policy(None, "true") == (enabled, *expected, False)
 
 
-def test_offline_outage_and_clock_rollback(licensed):
+@pytest.mark.parametrize("outage", ["TEMPORARY_UNAVAILABLE", "UPSTREAM_UNAVAILABLE"])
+def test_offline_outage_and_clock_rollback(licensed, outage):
     now = time.time()
     token = make_lease(licensed, now)
     with patch.object(services, "request_server", return_value=token):
@@ -187,15 +188,27 @@ def test_offline_outage_and_clock_rollback(licensed):
     state = services.read_cache()
     state["last_online"] -= 86401
     services.write_cache(state)
-    with patch.object(
-        services, "request_server", side_effect=services.LicenseError("TEMPORARY_UNAVAILABLE")
-    ):
+    with patch.object(services, "request_server", side_effect=services.LicenseError(outage)):
         services.check_license()
         state = services.read_cache()
         state["last_seen"] = now + 600
         services.write_cache(state)
         with pytest.raises(services.LicenseError, match="CLOCK_ERROR"):
             services.check_license()
+
+
+def test_activation_reports_upstream_unavailable(client, licensed, monkeypatch):
+    response = type(
+        "Response",
+        (),
+        {"status_code": 200, "json": lambda self: {"data": {"code": "TEMPORARY_UNAVAILABLE"}}},
+    )()
+    monkeypatch.setattr(services.requests, "post", lambda *args, **kwargs: response)
+    result = client.post("/license/activate/", {"code": "example-code"})
+
+    assert result.status_code == 403
+    assert "已连接授权中心，但服务暂时无法处理请求" in result.content.decode()
+    assert not (services.cache_dir() / "state.json").exists()
 
 
 def test_http_client_does_not_redirect_or_disable_tls(licensed):

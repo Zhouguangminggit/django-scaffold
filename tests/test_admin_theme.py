@@ -4,8 +4,6 @@
 以及在当前 settings（dev 默认 unfold）下后台路由可解析、登录页可访问。
 """
 
-import json
-
 import pytest
 from django.conf import settings
 from django.contrib import admin
@@ -77,7 +75,7 @@ def test_unfold_theme_settings_content():
     assert unfold["SHOW_VIEW_ON_SITE"] is True
     # 颜色主题与登录页
     assert "primary" in unfold["COLORS"]
-    assert unfold["LOGIN"]["redirect_after"] == "/"
+    assert unfold["LOGIN"]["redirect_after"] == reverse("admin:index")
     assert unfold["SITE_SYMBOL"] == "测"
     assert "SITE_LOGO" not in unfold
 
@@ -114,7 +112,7 @@ def test_simpleui_theme_settings_content():
 
 
 def test_unfold_sidebar_menu_order_matches_definition():
-    """unfold 导航按统一菜单定义渲染，分组顺序与 simpleui 一致。"""
+    """unfold 导航按统一菜单定义渲染，顺序与 simpleui 一致。"""
     from utils.admin_theme import _ADMIN_MENU_DEFINITION
 
     settings_map = build_theme_settings("unfold", site_name="测试")
@@ -187,28 +185,23 @@ def test_simpleui_home_counts_only_visible_records(client, monkeypatch):
     )
 
 
+@pytest.mark.django_db
 @pytest.mark.skipif(settings.ADMIN_UI != "simpleui", reason="需要 ADMIN_UI=simpleui")
 def test_simpleui_celery_results_menu_and_dashboard(admin_client):
-    # celery 分组默认受 ADMIN_MENU_SHOW_CELERY=False 隐藏，此处显式开启后断言菜单内容
-    menu_settings = {
-        "ADMIN_MENU_SHOW_ACCOUNTS": True,
-        "ADMIN_MENU_SHOW_FILES": True,
-        "ADMIN_MENU_SHOW_NOTIFICATIONS": False,
-        "ADMIN_MENU_SHOW_AUDIT": False,
-        "ADMIN_MENU_SHOW_CELERY": True,
-        "ADMIN_MENU_SHOW_SEEDKIT": False,
+    """celery 菜单图标由统一定义驱动；dashboard 统计按可见模块汇总。"""
+    from utils.admin_theme import _simpleui_menus
+
+    # 纯函数断言：开启 celery 开关后，分组图标与模型图标与 simpleui 约定一致
+    menus = _simpleui_menus({"ADMIN_MENU_SHOW_CELERY": True, "ADMIN_MENU_SHOW_SEEDKIT": True})
+    results = next(menu for menu in menus if menu["name"] == "异步任务结果")
+    assert results["icon"] == "fas fa-clipboard-check"
+    assert {item["name"]: item["icon"] for item in results["models"]} == {
+        "任务结果": "fas fa-list-check",
+        "任务组结果": "fas fa-layer-group",
     }
-    simpleui_config = build_theme_settings(
-        "simpleui", site_name=settings.SITE_NAME, menu_settings=menu_settings
-    )["SIMPLEUI_CONFIG"]
-    with override("zh-hans"), override_settings(SIMPLEUI_CONFIG=simpleui_config):
-        assert admin_client.get(reverse("admin:index")).status_code == 200
-        menus = json.loads(admin_client.session["_menus"])
-        results = next(menu for menu in menus if menu["name"] == "异步任务结果")
-        assert results["icon"] == "fas fa-clipboard-check"
-        assert {item["name"]: item["icon"] for item in results["models"]} == {
-            "任务结果": "fas fa-list-check",
-            "任务组结果": "fas fa-layer-group",
-        }
+
+    with override("zh-hans"):
         overview = admin_client.get(reverse("admin-dashboard"))
+        assert overview.status_code == 200
+        # dashboard 统计来自 get_app_list（与菜单显隐开关解耦）
         assert any(item["name"] == "异步任务结果" for item in overview.context["summary"])

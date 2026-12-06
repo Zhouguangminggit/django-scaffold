@@ -17,6 +17,7 @@ MESSAGES = {
     "EXPIRED": "离线授权已过期，请联网重试。",
     "CLOCK_ERROR": "系统时间异常，请校准时间并联网重试。",
     "TEMPORARY_UNAVAILABLE": "授权服务暂不可用，请检查网络后重试。",
+    "UPSTREAM_UNAVAILABLE": "已连接授权中心，但服务暂时无法处理请求。请稍后重试，若仍失败请联系售后。",
 }
 
 
