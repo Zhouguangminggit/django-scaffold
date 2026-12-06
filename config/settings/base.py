@@ -23,6 +23,8 @@ from utils.frontend_theme import (
 )
 from utils.log import build_logging_config
 
+from .license_policy import get_license_policy
+
 # 项目根目录：config/settings/base.py -> 上溯三级
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -33,7 +35,7 @@ env = environ.Env(
     TIME_ZONE=(str, "Asia/Shanghai"),
     LANGUAGE_CODE=(str, "zh-hans"),
 )
-# 免检只能来自进程环境，不能从交付包的 .env 加载。
+# 源码环境的免检只读取进程环境；客户包的策略固定关闭免检。
 _license_bypass_environment = os.environ.get("LICENSE_BYPASS", "false")
 # 加载根目录 .env（存在才读取，不覆盖已有环境变量）
 env.read_env(str(BASE_DIR / ".env"))
@@ -268,9 +270,11 @@ globals().update(
 # 模板经 utils.context_processors.frontend_ui 取值；具体定义见 utils/frontend_theme.py。
 globals().update(build_frontend_settings(FRONTEND_UI, FRONTEND_THEME))
 
-# 产品交付授权（默认关闭）
-LICENSE_ENABLED = env.bool("LICENSE_ENABLED", default=False)
-LICENSE_PRODUCT_ID = env("LICENSE_PRODUCT_ID", default="")
-LICENSE_SERVER_URL = env("LICENSE_SERVER_URL", default="")
-LICENSE_PUBLIC_KEYS = env("LICENSE_PUBLIC_KEYS", default="{}")
-LICENSE_BYPASS = _license_bypass_environment.lower() in {"true", "1", "yes", "on"}
+# 产品交付授权
+(
+    LICENSE_ENABLED,
+    LICENSE_PRODUCT_ID,
+    LICENSE_SERVER_URL,
+    LICENSE_PUBLIC_KEYS,
+    LICENSE_BYPASS,
+) = get_license_policy(env, _license_bypass_environment)

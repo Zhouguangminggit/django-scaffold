@@ -4,6 +4,12 @@
 
 django-scaffold 是一个基于 Django 框架的**产品基座脚手架**。
 
+## 客户包一键启动
+
+解压 `szgy-scaffold_日期_时间.zip`，安装 Python 3.12+、uv 和 Node.js 22+（含 npm），在解压后的项目目录运行 `python scripts/startup.py`。启动工具会按锁文件安装前端依赖，构建 daisyUI、FlyonUI 和后台静态资源。通过 `.env` 的 `FRONTEND_UI` 和 `FRONTEND_THEME` 选择前台内核与主题。
+
+如果终端使用较旧版本的 Node.js，启动工具会提示如何切换或安装。已有静态资源或只需要启动后端时，可显式传入 `--skip-css`。
+
 ## Windows 本地开发
 
 安装 Python 3.12+、uv 和 Node.js 22 后，在项目根目录用 PowerShell 执行以下命令。

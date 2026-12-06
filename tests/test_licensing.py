@@ -2,6 +2,7 @@ import json
 import time
 import zipfile
 from base64 import urlsafe_b64encode
+from runpy import run_path
 from unittest.mock import patch
 
 import pytest
@@ -129,24 +130,52 @@ def test_invalid_configuration_blocks(client):
     assert response.json()["code"] == "CONFIG_ERROR"
 
 
-def test_package_rejects_bypass_and_excludes_license_cache(tmp_path, monkeypatch):
+@pytest.mark.parametrize("enabled", [True, False])
+def test_package_injects_license_policy(tmp_path, monkeypatch, enabled):
     root = tmp_path / "product"
     root.mkdir()
     (root / ".env.local").write_text("LICENSE_ENABLED=False\nLICENSE_BYPASS=True\n")
     with pytest.raises(ValueError):
         package.validate_license_config(root / ".env.local")
-    (root / ".env.local").write_text("DEBUG=False\n")
+    public_key = (
+        Ed25519PrivateKey.generate()
+        .public_key()
+        .public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+        .decode()
+    )
+    public_keys = json.dumps({"v1": public_key})
+    env_local = (
+        f"DEBUG=False\nFRONTEND_UI=flyonui\nFRONTEND_THEME=soft\nLICENSE_ENABLED={enabled}\n"
+        f"export LICENSE_PRODUCT_ID=12\nLICENSE_SERVER_URL=https://example.test\n"
+        f"LICENSE_PUBLIC_KEYS='{public_keys}'\nLICENSE_BYPASS=False\n"
+    )
+    (root / ".env.local").write_text(env_local)
+    (root / "config/settings").mkdir(parents=True)
+    source_policy = root / "config/settings/license_policy.py"
+    source_policy.write_text("raise RuntimeError('source policy')\n")
     (root / ".license").mkdir()
     (root / ".license" / "state.json").write_text("secret")
     (root / "app.py").write_text("pass")
     monkeypatch.setattr(package, "PROJECT_ROOT", root)
-    monkeypatch.setattr(package, "PROJECT_NAME", "product")
+    (root / "AGENTS.md").write_text("internal instructions")
     archive = package.build_package()
+    assert archive.name.startswith("szgy-scaffold_")
+    assert (root / ".env.local").read_text() == env_local
+    assert source_policy.read_text() == "raise RuntimeError('source policy')\n"
     with zipfile.ZipFile(archive) as bundle:
         names = bundle.namelist()
-        assert "product/.env" in names
-        assert b"LICENSE_ENABLED=False" in bundle.read("product/.env")
+        assert all(name.startswith(f"{archive.stem}/") for name in names)
+        assert bundle.read(f"{archive.stem}/.env") == (
+            b"DEBUG=False\nFRONTEND_UI=flyonui\nFRONTEND_THEME=soft\n"
+        )
         assert not any(".license/" in name for name in names)
+        assert f"{archive.stem}/AGENTS.md" not in names
+        policy = bundle.extract(f"{archive.stem}/config/settings/license_policy.py", tmp_path)
+    monkeypatch.setenv("LICENSE_ENABLED", str(not enabled))
+    monkeypatch.setenv("LICENSE_BYPASS", "true")
+    get_policy = run_path(policy)["get_license_policy"]
+    expected = ("12", "https://example.test", public_keys) if enabled else ("", "", "{}")
+    assert get_policy(None, "true") == (enabled, *expected, False)
 
 
 def test_offline_outage_and_clock_rollback(licensed):

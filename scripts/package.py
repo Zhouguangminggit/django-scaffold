@@ -4,12 +4,11 @@
 
 功能：
   1. 排除 .gitignore 中的文件、文档、部署、IDE、数据库、媒体资源、缓存等
-  2. 自动将 .env.local 复制为 .env，供客户本地快速启动
+  2. 从 .env.local 生成客户 .env，并单独注入固定授权配置
   3. 打包脚本自身不包含在产物中
-  4. 纯 Python 标准库实现，跨平台兼容 macOS / Linux / Windows
 
 用法：
-  python scripts/package.py       # 直接执行
+  uv run python scripts/package.py
   make package                    # 通过 Makefile 调用
 """
 
@@ -22,7 +21,9 @@ import shutil
 import sys
 import tempfile
 import zipfile
+from base64 import b64encode
 from datetime import datetime
+from io import StringIO
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -33,7 +34,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 # ── 项目根目录 ────────────────────────────────────────────────────────────────
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-PROJECT_NAME = PROJECT_ROOT.name
+PACKAGE_NAME = "szgy-scaffold"
 
 # ── 排除规则 ──────────────────────────────────────────────────────────────────
 
@@ -63,6 +64,8 @@ EXCLUDE_DIRS: set[str] = {
     # 部署相关文件
     "deploy",
     ".github",
+    ".agents",
+    ".codex",
     # 文档与素材
     "docs",
     # 数据库与媒体
@@ -85,6 +88,8 @@ EXCLUDE_FILES: set[str] = {
     "db.sqlite3",
     "db.sqlite3-journal",
     "catalog.md",
+    "AGENTS.md",
+    "SKILL.md",
     "Makefile",  # Windows 无法执行 make，改由 scripts/startup.py 替代
     "package.sh",  # 旧版 bash 打包脚本
     "package.py",  # 打包脚本自身
@@ -138,14 +143,14 @@ def is_excluded(path: Path) -> bool:
 # ── 核心打包逻辑 ──────────────────────────────────────────────────────────────
 
 
-def validate_license_config(env_local: Path) -> str:
+def validate_license_config(env_local: Path) -> tuple[str, tuple[bool, str, str, str]]:
     """校验交付包授权配置，不读取构建机环境变量。"""
 
     class PackageEnv(environ.Env):
         ENVIRON = {}
 
-    PackageEnv.ENVIRON = {}
-    PackageEnv.read_env(env_local)
+    env_content = env_local.read_text(encoding="utf-8")
+    PackageEnv.read_env(StringIO(env_content))
     values = PackageEnv.ENVIRON
     allowed = {
         "LICENSE_ENABLED",
@@ -172,11 +177,17 @@ def validate_license_config(env_local: Path) -> str:
         "off",
     } or bypass_text not in {"false", "0", "no", "off", ""}:
         raise ValueError("授权开关无效或交付包启用了免检")
-    if enabled_text in {"true", "1", "yes", "on"}:
+    enabled = enabled_text in {"true", "1", "yes", "on"}
+    product = ""
+    server_url = ""
+    public_keys = "{}"
+    if enabled:
         try:
             product = values.get("LICENSE_PRODUCT_ID", "")
-            url = urlsplit(values.get("LICENSE_SERVER_URL", ""))
-            keys = json.loads(values.get("LICENSE_PUBLIC_KEYS", "{}"))
+            server_url = values.get("LICENSE_SERVER_URL", "")
+            public_keys = values.get("LICENSE_PUBLIC_KEYS", "{}")
+            url = urlsplit(server_url)
+            keys = json.loads(public_keys)
             if (
                 not re.fullmatch(r"[0-9]+", product)
                 or int(product) <= 0
@@ -197,10 +208,13 @@ def validate_license_config(env_local: Path) -> str:
                     raise ValueError
         except (ValueError, TypeError, AttributeError):
             raise ValueError("启用授权时必须配置产品 ID、授权地址和 Ed25519 公钥") from None
-    text = env_local.read_text(encoding="utf-8")
-    if "LICENSE_ENABLED" not in values:
-        text += "\nLICENSE_ENABLED=False\n"
-    return text
+    env_content = re.sub(
+        r"^[ \t]*(?:export\s+)?(?:LICENSE_|PRODUCT_LICENSE_)\w*[ \t]*=.*(?:\n|$)",
+        "",
+        env_content,
+        flags=re.MULTILINE,
+    )
+    return env_content, (enabled, product, server_url, public_keys)
 
 
 def build_package() -> Path:
@@ -211,17 +225,19 @@ def build_package() -> Path:
         print("   请先创建 .env.local（仅本地启动配置），打包时将自动生成为 .env")
         sys.exit(1)
 
-    env_content = validate_license_config(env_local)
+    env_content, license_policy = validate_license_config(env_local)
+    encoded_policy = b64encode(json.dumps(license_policy).encode("utf-8"))
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_dir = PROJECT_ROOT / "dist"
     output_dir.mkdir(exist_ok=True)
-    output_file = output_dir / f"{PROJECT_NAME}_{timestamp}.zip"
+    package_name = f"{PACKAGE_NAME}_{timestamp}"
+    output_file = output_dir / f"{package_name}.zip"
 
     # 创建临时暂存目录（退出时自动清理）
     staging_dir = Path(tempfile.mkdtemp())
     try:
-        staging_root = staging_dir / PROJECT_NAME
+        staging_root = staging_dir / package_name
         staging_root.mkdir()
 
         # 遍历项目目录，按规则复制文件
@@ -244,6 +260,17 @@ def build_package() -> Path:
 
         # 将 .env.local 生成为 .env
         (staging_root / ".env").write_text(env_content, encoding="utf-8")
+
+        # 替换暂存副本。客户包加载固定策略，任何环境变量都无法覆盖它。
+        (staging_root / "config/settings/license_policy.py").write_text(
+            '"""由发布脚本生成的授权策略。"""\n\n'
+            "import json\n"
+            "from base64 import b64decode\n\n\n"
+            "def get_license_policy(_env, _bypass):\n"
+            f"    enabled, product, server_url, public_keys = json.loads(b64decode({encoded_policy!r}))\n"
+            "    return enabled, product, server_url, public_keys, False\n",
+            encoding="utf-8",
+        )
 
         # 打包为 zip（ZIP_DEFLATED 压缩）
         with zipfile.ZipFile(output_file, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -277,13 +304,14 @@ def main() -> None:
     print("✅ 打包完成")
     print(f"   📦 产物：{output_file}")
     print(f"   📏 大小：{format_size(file_size)}")
-    print("   📄 .env.local → .env（已自动生成）")
+    print("   📄 已生成客户 .env 并注入固定授权配置")
     print()
     print("   排除内容：.git  .gitignore  docs/  deploy/  .github/  .qoder/  .trae/")
     print("             .env  .env.example  .env.local  Makefile  db.sqlite3  database/")
     print("             media/  logs/  node_modules/  static/css/dist/  staticfiles/")
     print("             .venv/  __pycache__/  .pytest_cache/  .ruff_cache/")
     print("             .screenshots/  temp/  dist/  scripts/package.py")
+    print("             .agents/  .codex/  AGENTS.md  SKILL.md")
     print()
 
 

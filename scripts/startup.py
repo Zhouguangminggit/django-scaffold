@@ -21,8 +21,8 @@
 from __future__ import annotations
 
 import argparse
-import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +30,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 IS_WINDOWS = platform.system() == "Windows"
+MIN_NODE_MAJOR = 22
 # uv sync 创建的虚拟环境 Python 路径（确保 manage.py 使用带依赖的解释器）
 VENV_PYTHON = str(PROJECT_ROOT / (".venv/Scripts/python.exe" if IS_WINDOWS else ".venv/bin/python"))
 
@@ -103,60 +104,47 @@ def has_command(name: str) -> bool:
     return shutil.which(name) is not None
 
 
-def _find_npm_windows_paths() -> list[str]:
-    """在 Windows 上搜索 nvm 管理的 npm/node 安装路径"""
-    if not IS_WINDOWS:
-        return []
+def check_frontend_prerequisites() -> None:
+    """检查当前终端实际使用的 Node.js 和 npm。"""
+    node = shutil.which("node")
+    version = ""
+    if node:
+        result = run_cmd([node, "--version"], capture=True, check=False)
+        if result.returncode == 0:
+            version = result.stdout.strip()
+        print(f"  Node.js {version or '版本读取失败'}（{node}）")
 
-    candidates: list[str] = []
-    userprofile = os.environ.get("USERPROFILE", "")
-    appdata = os.environ.get("APPDATA", "")
-
-    # nvm-windows 默认安装目录
-    nvm_dirs = [
-        os.path.join(userprofile, "AppData", "Roaming", "nvm"),
-        os.path.join(userprofile, ".nvm"),
-        os.path.join(os.environ.get("PROGRAMFILES", ""), "nvm"),
-        os.path.join(os.environ.get("PROGRAMFILES(X86)", ""), "nvm"),
-    ]
-    if appdata:
-        nvm_dirs.append(os.path.join(appdata, "nvm"))
-
-    for nvm_dir in nvm_dirs:
-        nvm_path = Path(nvm_dir)
-        if nvm_path.is_dir():
-            # 遍历版本子目录，找到包含 npm 的最新版本
-            for version_dir in sorted(nvm_path.iterdir(), reverse=True):
-                if version_dir.is_dir():
-                    npm_cmd = version_dir / ("npm.cmd" if IS_WINDOWS else "npm")
-                    if npm_cmd.exists():
-                        candidates.append(str(version_dir))
-                        break
-
-    return candidates
-
-
-def _ensure_npm_available() -> bool:
-    """确保 npm 可用，Windows 下自动检测 nvm 路径并注入 PATH"""
-    if has_command("npm"):
-        return True
+    major = re.fullmatch(r"v?(\d+)\.\d+\.\d+", version)
+    if not major or int(major[1]) < MIN_NODE_MAJOR:
+        print(f"  ❌ 前端构建需要 Node.js {MIN_NODE_MAJOR}+，当前版本：{version or '不可用'}。")
+    elif has_command("npm"):
+        result = run_cmd(["npm", "--version"], capture=True, check=False)
+        if result.returncode == 0:
+            print(f"  npm {result.stdout.strip()}")
+            return
+        print("  ❌ npm 无法执行。")
+    else:
+        print("  ❌ 当前终端找不到 npm。")
 
     if IS_WINDOWS:
-        nvm_paths = _find_npm_windows_paths()
-        if nvm_paths:
-            extra = os.pathsep.join(nvm_paths)
-            os.environ["PATH"] = extra + os.pathsep + os.environ.get("PATH", "")
-            if has_command("npm"):
-                print(f"  ℹ️  已从 nvm 路径找到 npm：{nvm_paths[0]}")
-                return True
-
-    return False
+        print("     使用 nvm-windows：先用 nvm list available 查询版本，再执行")
+        print("     nvm install <22.x.x 或更高版本号> 和 nvm use <同一版本号>。")
+    else:
+        print(
+            f"     使用 nvm：执行 nvm install {MIN_NODE_MAJOR}，再执行 nvm use {MIN_NODE_MAJOR}。"
+        )
+    print(
+        f"     也可下载安装 Node.js {MIN_NODE_MAJOR}+（含 npm）：https://nodejs.org/zh-cn/download"
+    )
+    print("     安装后重新打开终端，用 node --version 和 npm --version 确认后重试。")
+    print("     已构建静态资源或仅需启动后端时，可显式传入 --skip-css。")
+    sys.exit(1)
 
 
 # ── 各步骤实现 ────────────────────────────────────────────────────────────────
 
 
-def check_prerequisites() -> None:
+def check_prerequisites(*, skip_css: bool = False) -> None:
     """检查必要的环境依赖"""
     step("检查环境")
 
@@ -191,20 +179,8 @@ def check_prerequisites() -> None:
         else:
             print("  ⚠️  .env.local 也不存在，将使用 Django 默认配置")
 
-    # Node.js（仅警告，不阻断）
-    if has_command("node"):
-        result = run_cmd(["node", "--version"], capture=True, check=False)
-        ver = result.stdout.strip() if result.returncode == 0 else "已安装"
-        print(f"  Node.js {ver}")
-        # 检查 npm（Windows 下自动探测 nvm 路径）
-        if _ensure_npm_available():
-            result = run_cmd(["npm", "--version"], capture=True, check=False)
-            npm_ver = result.stdout.strip() if result.returncode == 0 else "已安装"
-            print(f"  npm {npm_ver}")
-        else:
-            print("  ⚠️  npm 未找到（如使用 nvm 管理 Node.js，请确认已 nvm use <version>）")
-    else:
-        print("  ℹ️  未检测到 Node.js，CSS 构建将跳过（不影响后端启动）")
+    if not skip_css:
+        check_frontend_prerequisites()
 
 
 def install_python_deps(simpleui: bool) -> None:
@@ -221,31 +197,22 @@ def build_css() -> None:
     """安装前端依赖并构建 CSS"""
     step("构建前端 CSS")
 
-    if not has_command("node"):
-        print("  ⚠️  Node.js 未安装，跳过 CSS 构建")
-        print("     页面样式可能不完整，但不影响后端功能")
-        return
-
-    if not _ensure_npm_available():
-        print("  ⚠️  npm 未找到，跳过 CSS 构建")
-        if IS_WINDOWS:
-            print("     如使用 nvm-windows 管理 Node.js，请先执行：nvm use <version>")
-        print("     页面样式可能不完整，但不影响后端功能")
-        return
-
-    run_cmd(["npm", "install"])
+    run_cmd(["npm", "ci", "--include=dev"])
     print("  ✅ npm 依赖安装完成")
 
     build_cmd = "build:win" if IS_WINDOWS else "build"
     run_cmd(["npm", "run", build_cmd])
-    output_css = PROJECT_ROOT / "static" / "css" / "dist" / "base.css"
-
-    # 验证产物
-    if output_css.exists() and output_css.stat().st_size > 0:
-        print(f"  ✅ CSS 构建完成 → {output_css.relative_to(PROJECT_ROOT)}")
-    else:
-        print("  ⚠️  CSS 产物未生成，页面样式将缺失")
-        print(f"     可手动执行：npm run {build_cmd}")
+    for asset in (
+        "static/css/dist/base.css",
+        "static/css/dist/flyonui.css",
+        "static/js/dist/flyonui.js",
+        "static/js/dist/echarts.min.js",
+    ):
+        output = PROJECT_ROOT / asset
+        if not output.is_file() or output.stat().st_size == 0:
+            print(f"  ❌ 缺少有效构建产物：{asset}，请重试 npm run {build_cmd}")
+            sys.exit(1)
+    print("  ✅ daisyUI、FlyonUI 与后台静态资源构建完成")
 
 
 def run_migrations() -> None:
@@ -317,7 +284,7 @@ def main() -> None:
     args = parse_args()
 
     try:
-        check_prerequisites()
+        check_prerequisites(skip_css=args.skip_css)
         install_python_deps(args.simpleui)
 
         if not args.skip_css:
