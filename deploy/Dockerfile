@@ -3,7 +3,7 @@
 # 多阶段构建：
 #   阶段一（frontend-builder）：使用 Node 编译 Tailwind 静态资源
 #   阶段二（runtime）：使用 uv 安装 Python 依赖并运行 Gunicorn
-# 构建上下文为项目根目录：docker build -f deploy/Dockerfile -t django-scaffold .
+# 构建上下文为项目根目录：docker build -f deploy/Dockerfile -t fastmeld .
 # ==============================================================================
 
 # ------------------------- 阶段一：前端资源构建 -------------------------

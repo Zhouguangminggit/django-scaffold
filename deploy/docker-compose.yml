@@ -32,7 +32,7 @@ services:
         - >-
           import http.client, sys;
           conn = http.client.HTTPConnection("127.0.0.1", 8000, timeout=3);
-          conn.request("GET", "/healthz/", headers={"User-Agent": "django-scaffold-healthcheck"});
+          conn.request("GET", "/healthz/", headers={"User-Agent": "fastmeld-healthcheck"});
           sys.exit(conn.getresponse().status != 200)
       interval: 5s
       timeout: 4s

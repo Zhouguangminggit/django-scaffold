@@ -31,7 +31,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.mysql",
-            "NAME": env("MYSQL_DATABASE", default="django_scaffold"),
+            "NAME": env("MYSQL_DATABASE", default="fastmeld"),
             "USER": env("MYSQL_USER", default="root"),
             "PASSWORD": os.environ.get("MYSQL_PASSWORD", ""),
             "HOST": env("MYSQL_HOST", default="db"),

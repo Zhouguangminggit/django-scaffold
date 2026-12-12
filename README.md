@@ -1,8 +1,10 @@
-# django-scaffold
+# FastMeld
 
 ## 项目定位
 
-django-scaffold 是一个基于 Django 框架的**产品基座脚手架**。
+**FastMeld** 是一款面向在校学生与 Web 初学者的 **Python 全栈开发基座**（基于 Django 5.2），主打“前后端融为一体、一键启动、自带管理后台、9 套主题轻松换肤”，帮助开发者跳过繁琐的环境配置与基础模块开发，快速构建课设、毕设及独立 Web 业务系统。
+
+> 完整产品介绍、核心卖点与独立站展示文案见 [docs/product/README.md](docs/product/README.md)。
 
 ## 客户包一键启动
 

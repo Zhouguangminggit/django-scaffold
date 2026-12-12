@@ -171,8 +171,11 @@ USE_TZ = True
 
 # ----------------------------- 站点信息 -----------------------------
 # 由 utils.context_processors.site_info 注入模板，供页面头部/标题使用
-SITE_NAME = env("SITE_NAME", default="Django Scaffold")
-SITE_DESCRIPTION = env("SITE_DESCRIPTION", default="AI应用开发全栈脚手架")
+SITE_NAME = env("SITE_NAME", default="FastMeld")
+SITE_DESCRIPTION = env(
+    "SITE_DESCRIPTION",
+    default="面向在校学生与初学者的 Python 全栈 Web 开发基座",
+)
 # 前后台共用 logo；相对路径由静态资源存储解析，留空显示文字徽标
 SITE_LOGO = env("SITE_LOGO", default="")
 

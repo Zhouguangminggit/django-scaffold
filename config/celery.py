@@ -15,7 +15,7 @@ from django.apps import apps
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.dev")
 
-app = Celery("django_scaffold")
+app = Celery("fastmeld")
 # settings 中以 CELERY_ 前缀的键作为 Celery 配置来源（见 config/settings/base.py）
 app.config_from_object("django.conf:settings", namespace="CELERY")
 # 扫描所有已注册 app 下的 tasks.py（apps.accounts.tasks、apps.orders.tasks 等）；

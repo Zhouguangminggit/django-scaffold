@@ -76,11 +76,18 @@ def test_home_page(client):
     resp = client.get("/")
     assert resp.status_code == 200
     html = resp.content.decode()
-    assert "Django Scaffold" in html
+    assert settings.SITE_NAME in html
     # 首页只保留站点标识与主入口，业务模块卡片不再出现在首页
     assert "业务模块" not in html
     assert 'class="btn btn-primary">立即注册' in html
     assert "min-h-[60vh] flex-col items-center justify-center" in html
+
+
+@override_settings(SITE_NAME="FastMeld")
+def test_home_page_renders_fastmeld_brand(client):
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert "FastMeld" in resp.content.decode()
 
 
 @pytest.mark.django_db

@@ -1,4 +1,4 @@
-# django-scaffold 一键命令入口
+# FastMeld 一键命令入口
 # 用法：make <target>；直接执行 `make` 或 `make help` 查看全部命令。
 
 UV ?= uv
@@ -15,7 +15,7 @@ MANAGE := $(PYTHON) manage.py
 # 本地项目名按根目录生成，每个检出目录独立，端口变更时仍使用同一组容器。
 LOCAL_COMPOSE_PROJECT = $(shell $(PYTHON) -c "import hashlib; from pathlib import Path; print('local-' + hashlib.sha256(str(Path.cwd().resolve()).encode()).hexdigest()[:20])")
 COMPOSE = APP_IMAGE=$(APP_IMAGE) APP_COMPOSE_PROJECT=$(LOCAL_COMPOSE_PROJECT) docker compose -p $(LOCAL_COMPOSE_PROJECT) --env-file .env -f deploy/docker-compose.yml
-APP_IMAGE ?= django-scaffold:local
+APP_IMAGE ?= fastmeld:local
 # Celery 进程默认用 dev 配置（与 manage.py runserver 同源，读 .env 的 REDIS_URL）
 DJANGO_SETTINGS_MODULE ?= config.settings.dev
 export DJANGO_SETTINGS_MODULE
@@ -102,7 +102,7 @@ beat: ## 启动 Celery beat 定时调度器（周期任务计划读自 Admin 数
 
 # ------------------------------ 部署 ------------------------------
 
-docker-build: ## 构建本地镜像（默认 tag 为 django-scaffold:local）
+docker-build: ## 构建本地镜像（默认 tag 为 fastmeld:local）
 	docker build -f deploy/Dockerfile -t $(APP_IMAGE) .
 
 docker-up: ## 启动容器编排（默认本地镜像，可用 APP_IMAGE=xxx make docker-up 指定）

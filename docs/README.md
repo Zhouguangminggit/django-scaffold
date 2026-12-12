@@ -7,7 +7,7 @@
 docs/
 ├── README.md                 # 本文件：文档目录说明
 ├── product/                  # 脚手架产品资料
-│   └── README.md             # Django Scaffold 产品介绍与独立站展示文案
+│   └── README.md             # FastMeld 产品介绍与独立站展示文案
 ├── project/                  # 项目说明文档
 │   ├── introduction.md       # 项目简介
 │   ├── functional-description.md   # 功能说明（基础、核心、创新功能）

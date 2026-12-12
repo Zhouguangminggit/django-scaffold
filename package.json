@@ -1,8 +1,8 @@
 {
-  "name": "django-scaffold-frontend",
+  "name": "fastmeld-frontend",
   "version": "0.2.0",
   "private": true,
-  "description": "django-scaffold 前端样式构建链（Tailwind CSS v4 + daisyUI / FlyonUI 双内核）",
+  "description": "FastMeld 前端样式构建链（Tailwind CSS v4 + daisyUI / FlyonUI 双内核）",
   "scripts": {
     "build": "npm run build:admin && mkdir -p static/css/dist && tailwindcss -i static/css/base.css -o static/css/dist/base.css --minify && tailwindcss -i static/css/flyonui.css -o static/css/dist/flyonui.css --minify",
     "build:admin": "node -e \"const fs = require('node:fs'); fs.mkdirSync('static/js/dist', { recursive: true }); const copies = [['node_modules/echarts/dist/echarts.min.js', 'static/js/dist/echarts.min.js'], ['node_modules/flyonui/flyonui.js', 'static/js/dist/flyonui.js']]; for (const [src, dest] of copies) { if (!fs.existsSync(src)) throw new Error('缺少构建源文件: ' + src); fs.copyFileSync(src, dest); }\"",

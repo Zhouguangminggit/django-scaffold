@@ -26,7 +26,7 @@ def test_compose_worker_and_beat_wait_for_web_healthcheck():
     probe = services["web"]["healthcheck"]["test"]
     assert probe[:3] == ["CMD", "python", "-c"]
     assert "/healthz/" in probe[3]
-    assert "django-scaffold-healthcheck" in probe[3]
+    assert "fastmeld-healthcheck" in probe[3]
     for service in ("worker", "beat"):
         assert services[service]["depends_on"]["web"]["condition"] == "service_healthy"
 
@@ -34,12 +34,12 @@ def test_compose_worker_and_beat_wait_for_web_healthcheck():
 @pytest.mark.parametrize(
     ("method", "path", "source", "agent", "status", "logged"),
     [
-        ("GET", "/healthz/", "127.0.0.1", "django-scaffold-healthcheck", 200, False),
-        ("GET", "/healthz/", "127.0.0.1", "django-scaffold-healthcheck", 503, True),
+        ("GET", "/healthz/", "127.0.0.1", "fastmeld-healthcheck", 200, False),
+        ("GET", "/healthz/", "127.0.0.1", "fastmeld-healthcheck", 503, True),
         ("GET", "/healthz/", "127.0.0.1", "curl", 200, True),
-        ("GET", "/healthz/", "192.0.2.1", "django-scaffold-healthcheck", 200, True),
-        ("GET", "/", "127.0.0.1", "django-scaffold-healthcheck", 200, True),
-        ("POST", "/healthz/", "127.0.0.1", "django-scaffold-healthcheck", 200, True),
+        ("GET", "/healthz/", "192.0.2.1", "fastmeld-healthcheck", 200, True),
+        ("GET", "/", "127.0.0.1", "fastmeld-healthcheck", 200, True),
+        ("POST", "/healthz/", "127.0.0.1", "fastmeld-healthcheck", 200, True),
     ],
 )
 def test_gunicorn_omits_only_successful_internal_health_probes(

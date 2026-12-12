@@ -3,7 +3,7 @@
 
 
 ```
-django-scaffold/
+fastmeld/
 │
 ├── manage.py                              # Django 项目管理入口
 ├── Makefile                              # 一键命令入口（make help 查看全部）

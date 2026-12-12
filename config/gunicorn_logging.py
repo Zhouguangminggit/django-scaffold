@@ -10,7 +10,7 @@ class AccessLogger(Logger):
             environ.get("REQUEST_METHOD") == "GET"
             and environ.get("PATH_INFO") == "/healthz/"
             and environ.get("REMOTE_ADDR") == "127.0.0.1"
-            and environ.get("HTTP_USER_AGENT") == "django-scaffold-healthcheck"
+            and environ.get("HTTP_USER_AGENT") == "fastmeld-healthcheck"
             and getattr(resp, "status_code", None) == 200
         ):
             return
